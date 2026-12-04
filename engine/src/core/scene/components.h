@@ -96,13 +96,12 @@ namespace engine
 
 			for (uint32_t i = 0; i < animAsset.animationData->size(); i++)
 			{
-				states->push_back(
+				states->operator[](i) = 
 					animationState{
 						.animationIndex = i,
 						.time = 0.0f,
 						.weight = 0.0f,
-					}
-				);
+					};
 			}
 		}
 	};

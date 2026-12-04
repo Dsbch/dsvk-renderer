@@ -26,6 +26,7 @@ namespace sandbox
 		void removeRandomLight(std::shared_ptr<engine::registryHandle> registry);
 		void recolorRandomLight(std::shared_ptr<engine::registryHandle> registry);
 		void orbitLight(std::shared_ptr<engine::registryHandle> registry);
+		void enableNextAnimation(std::shared_ptr<engine::registryHandle> registry);
 		glm::vec3 randomLightColor();
 
 		std::mt19937 mRng{ std::random_device{}() };

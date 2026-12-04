@@ -146,12 +146,30 @@ namespace sandbox
 		auto keyDown = tryCastToEventType<engine::keyDownEvent>(e, engine::eventType::keyDown);
 
 #if defined(RELEASE) || defined(DEBUG)
+		struct modelToLoad
+		{
+			std::string path;
+			bool hasAnimation;
+			glm::vec3 scale;
+		};
+
+		static const std::map<engine::key, modelToLoad> keysToModels{
+			{ engine::key::e, modelToLoad{ .path = "../assets/catapult.glb", .hasAnimation = true, .scale = glm::vec3{ 0.1f } }},
+			{ engine::key::k, modelToLoad{ .path = "../assets/black_rat.glb", .hasAnimation = true, .scale = glm::vec3{ 1.0f } }},
+			{ engine::key::v, modelToLoad{ .path = "../assets/mira.glb", .hasAnimation = true, .scale = glm::vec3{ 0.1f } }},
+			{ engine::key::f, modelToLoad{ .path = "../assets/magnifying_glass.glb", .hasAnimation = false, .scale = glm::vec3{ 1.0f } }},
+			{ engine::key::c, modelToLoad{ .path = "../assets/marble.glb", .hasAnimation = false, .scale = glm::vec3{ 1.0f } }},
+			{ engine::key::r, modelToLoad{ .path = "../assets/pbr_kabuto_samurai_helmet4k.glb", .hasAnimation = false, .scale = glm::vec3{ 0.001f } }},
+			{ engine::key::o, modelToLoad{ .path = "../assets/AlphaBlendModeTest.glb", .hasAnimation = false, .scale = glm::vec3{ 1.0f } }},
+			{ engine::key::y, modelToLoad{ .path = "../assets/bistro_outside.glb", .hasAnimation = false, .scale = glm::vec3{ 1.0f } }},
+		};
+		
 		if (keyPressedEvent)
 		{
-			if (keyPressedEvent->getKey() == engine::key::e)
+			if (auto model = keysToModels.find(keyPressedEvent->getKey()); model != keysToModels.end())
 			{
 				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/catapult.glb",
+					model->second.path,
 					mCtx->config.inner.meshlets.maxTriangles,
 					mCtx->config.inner.meshlets.maxVert,
 					mCtx->config.inner.meshlets.coneWieght,
@@ -164,59 +182,16 @@ namespace sandbox
 
 				auto tr = generateTransform();
 
-				e.addComponent<engine::transformComponent>(tr.translation, glm::vec3{ 0.1f }, tr.rotation);
+				// Just actiave first animation.
+				if (model->second.hasAnimation)
+				{
+					e.addComponent<engine::animationComponent>(loadedModel.value()->animAsset);
+					e.addComponent<engine::enableAnimationComponent>(0, 1.0f);
+				}
+
+				e.addComponent<engine::transformComponent>(tr.translation, model->second.scale, tr.rotation);
 				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
 				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::animationComponent>(loadedModel.value()->animAsset);
-				e.addComponent<engine::enableAnimationComponent>(0, 1.0f);
-				e.addComponent<engine::newEntityComponent>();
-			}
-
-			if (keyPressedEvent->getKey() == engine::key::k)
-			{
-				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/black_rat.glb",
-					mCtx->config.inner.meshlets.maxTriangles,
-					mCtx->config.inner.meshlets.maxVert,
-					mCtx->config.inner.meshlets.coneWieght,
-					mCtx->config.inner.meshlets.errorLevel
-				);
-				if (!loadedModel)
-					return loadedModel.err();
-
-				engine::entity e{ mCtx, registry };
-
-				auto tr = generateTransform();
-
-				e.addComponent<engine::transformComponent>(tr.translation, tr.scale, tr.rotation);
-				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
-				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::animationComponent>(loadedModel.value()->animAsset);
-				e.addComponent<engine::enableAnimationComponent>(0, 1.0f);
-				e.addComponent<engine::newEntityComponent>();
-			}
-
-			if (keyPressedEvent->getKey() == engine::key::v)
-			{
-				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/mira.glb",
-					mCtx->config.inner.meshlets.maxTriangles,
-					mCtx->config.inner.meshlets.maxVert,
-					mCtx->config.inner.meshlets.coneWieght,
-					mCtx->config.inner.meshlets.errorLevel
-				);
-				if (!loadedModel)
-					return loadedModel.err();
-
-				engine::entity e{ mCtx, registry };
-
-				auto tr = generateTransform();
-
-				e.addComponent<engine::transformComponent>(tr.translation, glm::vec3{ 0.1f }, tr.rotation);
-				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
-				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::animationComponent>(loadedModel.value()->animAsset);
-				e.addComponent<engine::enableAnimationComponent>(0, 1.0f);
 				e.addComponent<engine::newEntityComponent>();
 			}
 
@@ -268,111 +243,6 @@ namespace sandbox
 				}
 			}
 
-			if (keyPressedEvent->getKey() == engine::key::f)
-			{
-				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/magnifying_glass.glb",
-					mCtx->config.inner.meshlets.maxTriangles,
-					mCtx->config.inner.meshlets.maxVert,
-					mCtx->config.inner.meshlets.coneWieght,
-					mCtx->config.inner.meshlets.errorLevel
-				);
-				if (!loadedModel)
-					return loadedModel.err();
-
-				auto tr = generateTransform();
-				engine::entity e{ mCtx, registry };
-
-				e.addComponent<engine::transformComponent>(tr.translation, tr.scale, tr.rotation);
-				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
-				e.addComponent<engine::newEntityComponent>();
-			}
-
-			if (keyPressedEvent->getKey() == engine::key::c)
-			{
-				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/marble.glb",
-					mCtx->config.inner.meshlets.maxTriangles,
-					mCtx->config.inner.meshlets.maxVert,
-					mCtx->config.inner.meshlets.coneWieght,
-					mCtx->config.inner.meshlets.errorLevel
-				);
-				if (!loadedModel)
-					return loadedModel.err();
-
-				auto tr = generateTransform();
-				engine::entity e{ mCtx, registry };
-
-				e.addComponent<engine::transformComponent>(tr.translation, tr.scale, tr.rotation);
-				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
-				e.addComponent<engine::newEntityComponent>();
-			}
-
-			if (keyPressedEvent->getKey() == engine::key::r)
-			{
-				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/pbr_kabuto_samurai_helmet4k.glb",
-					mCtx->config.inner.meshlets.maxTriangles,
-					mCtx->config.inner.meshlets.maxVert,
-					mCtx->config.inner.meshlets.coneWieght,
-					mCtx->config.inner.meshlets.errorLevel
-				);
-				if (!loadedModel)
-					return loadedModel.err();
-
-				auto tr = generateTransform();
-				engine::entity e{ mCtx, registry };
-
-				e.addComponent<engine::transformComponent>(tr.translation, glm::vec3{ 0.001f }, tr.rotation);
-				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
-				e.addComponent<engine::newEntityComponent>();
-			}
-
-			if (keyPressedEvent->getKey() == engine::key::o)
-			{
-				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/AlphaBlendModeTest.glb",
-					mCtx->config.inner.meshlets.maxTriangles,
-					mCtx->config.inner.meshlets.maxVert,
-					mCtx->config.inner.meshlets.coneWieght,
-					mCtx->config.inner.meshlets.errorLevel
-				);
-				if (!loadedModel)
-					return loadedModel.err();
-
-				auto tr = generateTransform();
-				engine::entity e{ mCtx, registry };
-
-				e.addComponent<engine::transformComponent>(tr.translation, tr.scale, tr.rotation);
-				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
-				e.addComponent<engine::newEntityComponent>();
-			}
-
-			if (keyPressedEvent->getKey() == engine::key::y)
-			{
-				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
-					"../assets/bistro_outside.glb",
-					mCtx->config.inner.meshlets.maxTriangles,
-					mCtx->config.inner.meshlets.maxVert,
-					mCtx->config.inner.meshlets.coneWieght,
-					mCtx->config.inner.meshlets.errorLevel
-				);
-				if (!loadedModel)
-					return loadedModel.err();
-
-				auto tr = generateTransform();
-				engine::entity e{ mCtx, registry };
-
-				e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
-				e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
-				e.addComponent<engine::transformComponent>(tr.translation, glm::vec3{ 1.0f }, tr.rotation);
-				e.addComponent<engine::newEntityComponent>();
-			}
-
 			if (keyPressedEvent->getKey() == engine::key::q)
 			{
 				entt::entity toDelete{};
@@ -397,6 +267,9 @@ namespace sandbox
 
 			if (keyPressedEvent && keyPressedEvent->getKey() == engine::key::l)
 				spawnRandomLight(registry);
+
+			if (keyPressedEvent->getKey() == engine::key::n)
+				enableNextAnimation(registry);
 		}
 		
 		if (keyDown)
@@ -546,5 +419,46 @@ namespace sandbox
 
 		light.addOrReplaceComponent<engine::lightComponent>(color, glm::vec4{ position, radius });
 		light.addOrReplaceComponent<engine::updateLightComponent>();
+	}
+
+	void sandboxSystem::enableNextAnimation(std::shared_ptr<engine::registryHandle> registry)
+	{
+		std::vector<std::pair<entt::entity, std::shared_ptr<std::vector<engine::animationState>>>> animated{};
+
+		registry->forEach<engine::animationComponent>(
+			entt::exclude<engine::deleteComponent, engine::enableAnimationComponent>,
+			[&](entt::entity ent, engine::animationComponent& anim)
+			{
+				animated.push_back({ ent, anim.states });
+			}
+		);
+
+		std::vector<std::pair<entt::entity, uint32_t>> candidates{};
+
+		for (const auto& [ent, states] : animated)
+		{
+			if (!states)
+				continue;
+
+			for (const auto& state : *states)
+			{
+				if (state.weight <= 0.0f)
+				{
+					candidates.push_back({ ent, state.animationIndex });
+					break;
+				}
+			}
+		}
+
+		if (candidates.empty())
+			return;
+
+		std::uniform_int_distribution<size_t> index{ 0, candidates.size() - 1 };
+
+		auto [ent, animationIndex] = candidates[index(mRng)];
+
+		engine::entity model{ mCtx, ent, registry };
+
+		model.addComponent<engine::enableAnimationComponent>(animationIndex, 1.0f);
 	}
 }

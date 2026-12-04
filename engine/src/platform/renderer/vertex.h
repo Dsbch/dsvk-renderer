@@ -290,7 +290,7 @@ namespace engine
 
 	struct skin
 	{
-		// Indices into instance joints array.
+		// Indeces to a global NODE (gltf stuff) array, ALL nodes for the MODEL.
 		std::vector<uint32_t> skinJoints;
 		// Inverse bind matrices for each joint in the skin.
 		std::vector<glm::mat4> inverseBinds;
@@ -317,7 +317,8 @@ namespace engine
 		animationType aType;
 		interpolationType iType;
 
-		// Index to a perInstance joints array.
+		// Index to a global NODE (gltf stuff) array, ALL nodes for the MODEL.
+		// Skin joints should be build from skin joints array.
 		uint32_t jointIndex;
 
 		std::shared_ptr<const std::vector<float>> timestamps;

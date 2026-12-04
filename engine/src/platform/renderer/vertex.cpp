@@ -26,7 +26,6 @@ namespace engine
 		std::vector<glm::mat4> globalPose{};
 		std::vector<transform> currentAnimationPose{};
 
-
 		localPose.resize(animAsset.jointData->size());
 		globalPose.resize(animAsset.jointData->size());
 
@@ -35,10 +34,13 @@ namespace engine
 
 		currentAnimationPose.resize(animAsset.jointData->size());
 
-		float totalWeight = 0.0f;
+		// Sum weight for each joints, x - scale, y - translation, z - rotation.
+		std::vector<glm::vec3> jointWeights{};
+		jointWeights.resize(animAsset.jointData->size());
 
 		for (auto& state : states)
 		{
+			// Animation disabled.
 			if (state.weight <= 0.0f)
 				continue;
 
@@ -49,20 +51,40 @@ namespace engine
 			if (state.time >= anim.duration)
 				state.time = std::fmod(state.time, anim.duration);
 
-			totalWeight += state.weight;
-
 			for (uint32_t i = 0; i < animAsset.jointData->size(); i++)
 				currentAnimationPose[i] = animAsset.jointData->operator[](i).restPose;
 
 			anim.sample(state.time, currentAnimationPose);
 
-			float alpha = state.weight / totalWeight;
-
-			for (uint32_t i = 0; i < animAsset.jointData->size(); i++)
+			for (auto& ch : anim.channels)
 			{
-				localPose[i].translation = glm::mix(localPose[i].translation, currentAnimationPose[i].translation, alpha);
-				localPose[i].rotation = glm::slerp(localPose[i].rotation, currentAnimationPose[i].rotation, alpha);
-				localPose[i].scale = glm::mix(localPose[i].scale, currentAnimationPose[i].scale, alpha);
+				if (ch.timestamps->empty())
+					continue;
+
+				switch (ch.aType)
+				{
+					case animationType::sc:
+					{
+						jointWeights[ch.jointIndex].x += state.weight;
+
+						localPose[ch.jointIndex].scale = glm::mix(localPose[ch.jointIndex].scale, currentAnimationPose[ch.jointIndex].scale, state.weight / jointWeights[ch.jointIndex].x);
+						break;
+					}
+					case animationType::tr:
+					{
+						jointWeights[ch.jointIndex].y += state.weight;
+
+						localPose[ch.jointIndex].translation = glm::mix(localPose[ch.jointIndex].translation, currentAnimationPose[ch.jointIndex].translation, state.weight / jointWeights[ch.jointIndex].y);
+						break;
+					}
+					case animationType::rt:
+					{
+						jointWeights[ch.jointIndex].z += state.weight;
+						
+						localPose[ch.jointIndex].rotation = glm::slerp(localPose[ch.jointIndex].rotation, currentAnimationPose[ch.jointIndex].rotation, state.weight / jointWeights[ch.jointIndex].z);
+						break;
+					}
+				}
 			}
 		}
 
