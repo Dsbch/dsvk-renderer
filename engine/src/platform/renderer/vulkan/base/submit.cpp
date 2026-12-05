@@ -6,71 +6,96 @@ namespace engine
 {
 	error submit::init(std::shared_ptr<context> ctx, VkDevice device, VkQueue queue, uint32_t queueFamily)
 	{
-		mCommandPoolMutex = std::make_shared<co::mutex>();
-
 		mDevice = device;
 
 		mQueue = queue;
 		mQueueFamily = queueFamily;
 
+		mCurrentSignalValue = 0;
+
 		VkCommandPoolCreateInfo cmdPoolInfo = commandPoolCreateInfo(mQueueFamily, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT);
 
-		VkResult vkres = (vkCreateCommandPool(mDevice, &cmdPoolInfo, nullptr, &mCommandPool));
+		// Create immediate submit stuff.
+		VkResult vkres = (vkCreateCommandPool(mDevice, &cmdPoolInfo, nullptr, &mImmediatePool));
 		if (vkres != VK_SUCCESS)
-		{
 			return error{ vkResultToStr(vkres) };
-		}
 
-		VkCommandBufferAllocateInfo cmdAllocInfo = commandBufferAllocateInfo(mCommandPool, 1);
+		VkCommandBufferAllocateInfo cmdAllocInfo = commandBufferAllocateInfo(mImmediatePool, 1);
 
-		vkres = (vkAllocateCommandBuffers(mDevice, &cmdAllocInfo, &mCommandBufferImmediate));
+		vkres = (vkAllocateCommandBuffers(mDevice, &cmdAllocInfo, &mImmediateCmd));
 		if (vkres != VK_SUCCESS)
-		{
 			return error{ vkResultToStr(vkres) };
-		}
 
+		// Create queue submit sutff.
+		vkres = (vkCreateCommandPool(mDevice, &cmdPoolInfo, nullptr, &mQueuePool));
+		if (vkres != VK_SUCCESS)
+			return error{ vkResultToStr(vkres) };
+
+		cmdAllocInfo = commandBufferAllocateInfo(mQueuePool, 1);
+
+		vkres = (vkAllocateCommandBuffers(mDevice, &cmdAllocInfo, &mCurrentBatch.cmd));
+		if (vkres != VK_SUCCESS)
+			return error{ vkResultToStr(vkres) };
+
+		VkSemaphoreTypeCreateInfo timelineInfo = timelineSemaphoreCreateInfo(0);
+		VkSemaphoreCreateInfo semaphoreInfo = semaphoreCreateInfo(0, &timelineInfo);
+
+		vkres = vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr, &mBatchSema);
+		if (vkres != VK_SUCCESS)
+			return { vkResultToStr(vkres) };
+
+		// Start cleanup thread.
 		mWg.add(1);
 
 		goCatch(
-			[this, ctx, device]()
+			[this, device]()
 			{
 				defer(mWg.done());
 
-				while (mRunning || !semaToDelete.empty())
+				VkSemaphoreWaitInfo waitInfo;
+
+				waitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO;
+				waitInfo.pNext = NULL;
+				waitInfo.flags = 0;
+				waitInfo.semaphoreCount = 1;
+				waitInfo.pSemaphores = &mBatchSema;
+
+				while (mRunning || !mInFlightBatches.empty())
 				{
+					while (true)
 					{
-						while (true)
+						submit::batch b{};
+
 						{
-							std::pair<VkSemaphore, std::function<void()>> semaAndCleanUp{};
+							co::mutex_guard l{ mBatchMu };
 
-							{
-								co::mutex_guard m{ mu };
+							if (mInFlightBatches.empty())
+								break;
 
-								if (semaToDelete.empty())
-									break;
+							b = std::move(mInFlightBatches.back());
+							mInFlightBatches.pop_back();
+						}
 
-								semaAndCleanUp = std::move(semaToDelete.back());
-								semaToDelete.pop_back();
-							}
+						waitInfo.pValues = &b.waitVal;
 
-							VkSemaphoreWaitInfo waitInfo;
-							uint64_t waitVal = 1;
+						VkResult result = vkWaitSemaphores(device, &waitInfo, UINT64_MAX);
+						if (result != VK_SUCCESS)
+							LOGERROR("error from cleanUp thread on vkWaitSemaphores: {}", vkResultToStr(result));
 
-							waitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO;
-							waitInfo.pNext = NULL;
-							waitInfo.flags = 0;
-							waitInfo.semaphoreCount = 1;
-							waitInfo.pSemaphores = &semaAndCleanUp.first;
-							waitInfo.pValues = &waitVal;
+						LOGDEBUG("cleanup submit thread batch count {}", b.mCleanUpFunc.size());
 
-							VkResult result = vkWaitSemaphores(device, &waitInfo, UINT64_MAX);
-							if (result != VK_SUCCESS)
-								LOGERROR("error from cleanUp thread on vkWaitSemaphores: {}", vkResultToStr(result));
+						for (auto& f : b.mCleanUpFunc)
+							f();
 
-							if (semaAndCleanUp.second != nullptr)
-								semaAndCleanUp.second();
+						b.mCleanUpFunc.clear();
 
-							LOGDEBUG("cleanup submit thread");
+						b.started = false;
+						b.waitVal = 0;
+
+						{
+							std::lock_guard l{ mBatchMu };
+
+							mFreeBatches.push_front(std::move(b));
 						}
 					}
 
@@ -84,18 +109,36 @@ namespace engine
 
 	void submit::destroy()
 	{
-		deleteSemaInUse(semaInUse.size());
-
 		mRunning = false;
 
 		mWg.wait();
 
-		if (mCommandPool != VK_NULL_HANDLE)
-			vkDestroyCommandPool(mDevice, mCommandPool, nullptr);
+		if (!mInFlightBatches.empty())
+			LOGERROR("submit::destroy() not empty in flight batch {}", mInFlightBatches.size());
+
+		for (auto& b : mFreeBatches)
+			vkFreeCommandBuffers(mDevice, mQueuePool, 1, &b.cmd);
+
+		vkFreeCommandBuffers(mDevice, mQueuePool, 1, &mCurrentBatch.cmd);
+
+		vkFreeCommandBuffers(mDevice, mImmediatePool, 1, &mImmediateCmd);
+
+		vkDestroySemaphore(mDevice, mBatchSema, nullptr);
+
+		if (mQueuePool != VK_NULL_HANDLE)
+			vkDestroyCommandPool(mDevice, mQueuePool, nullptr);
+
+		if (mImmediatePool != VK_NULL_HANDLE)
+			vkDestroyCommandPool(mDevice, mImmediatePool, nullptr);
+
+		for (auto& f : mCurrentBatch.mCleanUpFunc)
+			f();
 	}
 
 	error submit::immediate(const std::function<void(VkCommandBuffer cmd)>& function)
 	{
+		std::lock_guard l{ mImmediateMu };
+
 		VkFence fence;
 		VkFenceCreateInfo fenceInfo = fenceCreateInfo(VK_FENCE_CREATE_SIGNALED_BIT);
 
@@ -107,28 +150,32 @@ namespace engine
 		if (vkres != VK_SUCCESS)
 			return error{ vkResultToStr(vkres) };
 
-		vkres = vkResetCommandBuffer(mCommandBufferImmediate, 0);
+		vkres = vkResetCommandBuffer(mImmediateCmd, 0);
 		if (vkres != VK_SUCCESS)
 			return { vkResultToStr(vkres) };
 
 		VkCommandBufferBeginInfo cmdBeginInfo = commandBufferBeginInfo(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
 
-		vkres = vkBeginCommandBuffer(mCommandBufferImmediate, &cmdBeginInfo);
+		vkres = vkBeginCommandBuffer(mImmediateCmd, &cmdBeginInfo);
 		if (vkres != VK_SUCCESS)
 			return { vkResultToStr(vkres) };
 
-		function(mCommandBufferImmediate);
+		function(mImmediateCmd);
 
-		vkres = vkEndCommandBuffer(mCommandBufferImmediate);
+		vkres = vkEndCommandBuffer(mImmediateCmd);
 		if (vkres != VK_SUCCESS)
 			return { vkResultToStr(vkres) };
 
-		VkCommandBufferSubmitInfo cmdinfo = commandBufferSubmitInfo(mCommandBufferImmediate);
+		VkCommandBufferSubmitInfo cmdinfo = commandBufferSubmitInfo(mImmediateCmd);
 		VkSubmitInfo2 submit = submitInfo(&cmdinfo);
 
-		vkres = vkQueueSubmit2(mQueue, 1, &submit, fence);
-		if (vkres != VK_SUCCESS)
-			return { vkResultToStr(vkres) };
+		{
+			std::lock_guard l{ mGraphicsQueueMu };
+
+			vkres = vkQueueSubmit2(mQueue, 1, &submit, fence);
+			if (vkres != VK_SUCCESS)
+				return { vkResultToStr(vkres) };
+		}
 
 		vkres = vkWaitForFences(mDevice, 1, &fence, true, MAXUINT);
 		if (vkres != VK_SUCCESS)
@@ -141,144 +188,86 @@ namespace engine
 
 	error submit::queue(const std::function<void(VkCommandBuffer cmd)>& function, const std::function<void()>& cleanUp)
 	{
-		auto queuedResult = queueCommand(function);
-		if (!queuedResult)
-			return queuedResult.err();
+		std::lock_guard l{ mBatchMu };
 
+		if (!mCurrentBatch.started)
 		{
-			co::mutex_guard l{ mSubmitedCommandsMu };
+			VkCommandBufferBeginInfo cmdBeginInfo = commandBufferBeginInfo(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
 
-			std::vector<VkSemaphoreSubmitInfo> semaSubmitInfo = { semaphoreSubmitInfo(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, queuedResult.value().sema) };
-			VkCommandBufferSubmitInfo cmdinfo = commandBufferSubmitInfo(queuedResult.value().cmd);
-			mSubmitedCommands.push_back({ std::move(cmdinfo), std::move(semaSubmitInfo) });
+			VkResult result = vkBeginCommandBuffer(mCurrentBatch.cmd, &cmdBeginInfo);
+			if (result != VK_SUCCESS)
+				return { vkResultToStr(result) };
+
+			mCurrentBatch.started = true;
+
+			mCurrentSignalValue++;
+
+			mCurrentBatch.waitVal = mCurrentSignalValue;
 		}
 
-		{
-			co::mutex_guard m{ mu };
-			semaInUse.push_back(
-				std::pair<VkSemaphore, std::function<void()>>
-			{
-				queuedResult.value().sema,
-					[cleanUp = cleanUp, device = mDevice, commandPool = mCommandPool, cmd = queuedResult.value().cmd, commandPoolMu = mCommandPoolMutex]()
-					{
-						{
-							co::mutex_guard l{ *commandPoolMu.get() };
-							vkFreeCommandBuffers(device, commandPool, 1, &cmd);
-						}
+		function(mCurrentBatch.cmd);
 
-						cleanUp();
-					}
-			});
-		}
+		if (cleanUp)
+			mCurrentBatch.mCleanUpFunc.push_back(cleanUp);
 
 		return {};
 	}
 
 	error submit::queue(const std::function<void(VkCommandBuffer cmd)>& function)
 	{
-		auto queuedResult = queueCommand(function);
-		if (!queuedResult)
-			return queuedResult.err();
+		return queue(function, {});
+	}
 
+	withError<std::vector<VkSemaphoreSubmitInfo>> submit::submitCurrentBatch()
+	{
+		std::lock_guard l{ mBatchMu };
+
+		if (mCurrentBatch.started)
 		{
-			co::mutex_guard l{ mSubmitedCommandsMu };
+			auto semaInfo = std::vector<VkSemaphoreSubmitInfo>{ semaphoreSubmitInfo(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, mBatchSema, mCurrentSignalValue) };
+			
+			VkResult result = vkEndCommandBuffer(mCurrentBatch.cmd);
+			if (result != VK_SUCCESS)
+				return { vkResultToStr(result) };
 
-			std::vector<VkSemaphoreSubmitInfo> semaSubmitInfo = { semaphoreSubmitInfo(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, queuedResult.value().sema) };
-			VkCommandBufferSubmitInfo cmdinfo = commandBufferSubmitInfo(queuedResult.value().cmd);
-			mSubmitedCommands.push_back({ std::move(cmdinfo), std::move(semaSubmitInfo) });
-		}
+			result = withQueue([&](VkQueue q)
+				{
+					auto cmdInfo = commandBufferSubmitInfo(mCurrentBatch.cmd);
 
-		{
-			co::mutex_guard m{ mu };
-			semaInUse.push_back(
-				std::pair<VkSemaphore, std::function<void()>>
+					auto sInfo = submitInfo(&cmdInfo, semaInfo);
+
+					return vkQueueSubmit2(q, 1, &sInfo, nullptr);
+				}
+			);
+			if (result != VK_SUCCESS)
+				return { vkResultToStr(result) };
+
+			mInFlightBatches.push_front(std::move(mCurrentBatch));
+
+			if (mFreeBatches.empty())
 			{
-				queuedResult.value().sema,
-					[device = mDevice, commandPool = mCommandPool, cmd = queuedResult.value().cmd, commandPoolMu = mCommandPoolMutex]()
-					{
-						{
-							co::mutex_guard l{ *commandPoolMu.get() };
-							vkFreeCommandBuffers(device, commandPool, 1, &cmd);
-						}
-					}
-			});
+				mCurrentBatch = {};
+
+				auto cmdAllocInfo = commandBufferAllocateInfo(mQueuePool, 1);
+
+				auto vkres = (vkAllocateCommandBuffers(mDevice, &cmdAllocInfo, &mCurrentBatch.cmd));
+				if (vkres != VK_SUCCESS)
+					return error{ vkResultToStr(vkres) };
+
+				mCurrentBatch.waitVal = mCurrentSignalValue;
+			}
+			else
+			{
+				mCurrentBatch = std::move(mFreeBatches.back());
+				mFreeBatches.pop_back();
+			}
 		}
 
-		return {};
+		return std::vector<VkSemaphoreSubmitInfo>{ semaphoreSubmitInfo(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, mBatchSema, mCurrentSignalValue) };
 	}
 
-	std::vector<VkSubmitInfo2> submit::getSumbitedCommands()
+	std::pair<VkQueue, uint32_t> submit::getGraphicsQueue() const
 	{
-		co::mutex_guard l{ mSubmitedCommandsMu };
-
-		std::vector<VkSubmitInfo2> result{};
-		result.reserve(mSubmitedCommands.size());
-
-		for (auto& c : mSubmitedCommands)
-			result.push_back(submitInfo(&c.first, c.second));
-
-		return result;
-	}
-
-	void submit::deleteSubmitedCommands(size_t idx)
-	{
-		co::mutex_guard l{ mSubmitedCommandsMu };
-
-		mSubmitedCommands.erase(mSubmitedCommands.begin(), mSubmitedCommands.begin() + idx);
-	}
-
-	std::vector<VkSemaphore> submit::getCurrentSemaInUse()
-	{
-		co::mutex_guard m{ mu };
-
-		std::vector<VkSemaphore> result;
-
-		for (auto& s : semaInUse)
-			result.push_back(s.first);
-
-		return result;
-	}
-
-	void submit::deleteSemaInUse(size_t idx)
-	{
-		co::mutex_guard m{ mu };
-
-		semaToDelete.insert(semaToDelete.end(), std::move_iterator(semaInUse.begin()), std::move_iterator(semaInUse.begin() + idx));
-
-		semaInUse.erase(semaInUse.begin(), semaInUse.begin() + idx);
-	}
-
-	withError<submit::queuedCommand> submit::queueCommand(const std::function<void(VkCommandBuffer cmd)>& function)
-	{
-		submit::queuedCommand queueResult{};
-
-		co::mutex_guard l{ *mCommandPoolMutex.get() };
-
-		VkCommandBufferAllocateInfo cmdAllocInfo = commandBufferAllocateInfo(mCommandPool, 1);
-
-		VkResult result = (vkAllocateCommandBuffers(mDevice, &cmdAllocInfo, &queueResult.cmd));
-		if (result != VK_SUCCESS)
-			return error{ vkResultToStr(result) };
-
-		VkCommandBufferBeginInfo cmdBeginInfo = commandBufferBeginInfo(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
-
-		result = vkBeginCommandBuffer(queueResult.cmd, &cmdBeginInfo);
-		if (result != VK_SUCCESS)
-			return { vkResultToStr(result) };
-
-		VkSemaphoreTypeCreateInfo timelineInfo = timelineSemaphoreCreateInfo(0);
-		VkSemaphoreCreateInfo semaphoreInfo = semaphoreCreateInfo(0, &timelineInfo);
-
-		result = vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr, &queueResult.sema);
-		if (result != VK_SUCCESS)
-			return { vkResultToStr(result) };
-
-		function(queueResult.cmd);
-
-		result = vkEndCommandBuffer(queueResult.cmd);
-		if (result != VK_SUCCESS)
-			return { vkResultToStr(result) };
-
-		return queueResult;
+		return { mQueue, mQueueFamily };
 	}
 }

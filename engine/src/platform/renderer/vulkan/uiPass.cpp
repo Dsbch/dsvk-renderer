@@ -36,8 +36,8 @@ namespace engine
 		initInfo.Instance = mVulkanCtx->instance;
 		initInfo.PhysicalDevice = mVulkanCtx->physicalDevice;
 		initInfo.Device = mVulkanCtx->device;
-		initInfo.QueueFamily = mVulkanCtx->graphicsQueueFamily;
-		initInfo.Queue = mVulkanCtx->graphicsQueue;
+		initInfo.QueueFamily = mVulkanCtx->iSubmit.getGraphicsQueue().second;
+		initInfo.Queue = mVulkanCtx->iSubmit.getGraphicsQueue().first;
 		initInfo.DescriptorPoolSize = 100;
 		initInfo.MinImageCount = ctx->config.inner.graphics.framesInFlight;
 		initInfo.ImageCount = ctx->config.inner.graphics.framesInFlight;

@@ -173,7 +173,7 @@ namespace engine
 		return info;
 	}
 
-	inline VkSemaphoreSubmitInfo semaphoreSubmitInfo(VkPipelineStageFlags2 stageMask, VkSemaphore semaphore, const void* pNext = nullptr)
+	inline VkSemaphoreSubmitInfo semaphoreSubmitInfo(VkPipelineStageFlags2 stageMask, VkSemaphore semaphore, uint64_t setValue = 1, const void* pNext = nullptr)
 	{
 		VkSemaphoreSubmitInfo submitInfo{};
 		submitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
@@ -181,7 +181,7 @@ namespace engine
 		submitInfo.semaphore = semaphore;
 		submitInfo.stageMask = stageMask;
 		submitInfo.deviceIndex = 0;
-		submitInfo.value = 1;
+		submitInfo.value = setValue;
 
 		return submitInfo;
 	}

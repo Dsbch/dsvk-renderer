@@ -30,8 +30,6 @@ namespace engine
 		VkPhysicalDevice physicalDevice;
 		deviceLimits deviceLimits;
 		VkPhysicalDeviceProperties deviceProps;
-		VkQueue graphicsQueue;
-		uint32_t graphicsQueueFamily;
 		VkSurfaceKHR surface;
 
 		graphicsPreset preset;
@@ -45,10 +43,10 @@ namespace engine
 		std::shared_ptr<context> mCtx;
 		error mErr;
 
-		error initVulkan(std::shared_ptr<window> window);
+		error initVulkan(std::shared_ptr<window> window, VkQueue& queue, uint32_t& queueFamily);
 		error setLimits();
-		error initImmediateSubmit();
-		error initSwapchain(uint32_t width, uint32_t height);
+		error initImmediateSubmit(VkQueue queue, uint32_t queueFamily);
+		error initSwapchain(uint32_t queueFamily, uint32_t width, uint32_t height);
 		error loadExtensions();
 		void chooseGraphicsPreset();
 	};

@@ -7,6 +7,7 @@
 
 namespace engine
 {
+	// Submit owns graphics queue.
 	struct submit
 	{
 	public:
@@ -16,46 +17,63 @@ namespace engine
 			:
 			mDevice(VK_NULL_HANDLE),
 			mQueue(VK_NULL_HANDLE),
-			mCommandPool(VK_NULL_HANDLE),
-			mCommandBufferImmediate(VK_NULL_HANDLE),
+			mImmediatePool(VK_NULL_HANDLE),
+			mQueuePool(VK_NULL_HANDLE),
+			mImmediateCmd(VK_NULL_HANDLE),
 			mQueueFamily(0),
 			mRunning(true)
 		{}
 
-		engine::error init(std::shared_ptr<context> ctx, VkDevice mDevice, VkQueue queue, uint32_t queueFamily);
+		error init(std::shared_ptr<context> ctx, VkDevice mDevice, VkQueue queue, uint32_t queueFamily);
 		void destroy();
 
-		engine::error immediate(const std::function<void(VkCommandBuffer cmd)>& function);
-		engine::error queue(const std::function<void(VkCommandBuffer cmd)>& function,const  std::function<void()>& cleanUp);
-		engine::error queue(const std::function<void(VkCommandBuffer cmd)>& function);
+		error immediate(const std::function<void(VkCommandBuffer cmd)>& function);
 
-		std::vector<VkSubmitInfo2> getSumbitedCommands();
-		void deleteSubmitedCommands(size_t idx);
-		std::vector<VkSemaphore> getCurrentSemaInUse();
-		void deleteSemaInUse(size_t idx);
+		error queue(const std::function<void(VkCommandBuffer cmd)>& function,const  std::function<void()>& cleanUp);
+		error queue(const std::function<void(VkCommandBuffer cmd)>& function);
+		withError<std::vector<VkSemaphoreSubmitInfo>> submitCurrentBatch();
+
+		template<class F>
+		auto withQueue(F&& f);
+
+		std::pair<VkQueue, uint32_t> getGraphicsQueue() const;
 	private:
+		struct batch
+		{
+			VkCommandBuffer cmd = VK_NULL_HANDLE;
+			uint64_t waitVal = 0;
+			std::vector<std::function<void()>> mCleanUpFunc;
+			bool started = false;
+		};
+
 		co::wait_group mWg;
 		std::atomic<bool> mRunning;
 
+		// Graphics queue.
+		co::mutex mGraphicsQueueMu;
 		VkDevice mDevice;
 		VkQueue mQueue;
 		uint32_t mQueueFamily;
-		VkCommandPool mCommandPool;
-		std::shared_ptr<co::mutex> mCommandPoolMutex;
-		VkCommandBuffer mCommandBufferImmediate;
-		co::mutex mSubmitedCommandsMu;
-		std::vector<std::pair<VkCommandBufferSubmitInfo, std::vector<VkSemaphoreSubmitInfo>>> mSubmitedCommands;
+		VkCommandPool mQueuePool;
+		VkCommandPool mImmediatePool;
 
-		co::mutex mu;
-		std::vector<std::pair<VkSemaphore, std::function<void()>>> semaInUse;
-		std::vector<std::pair<VkSemaphore, std::function<void()>>> semaToDelete;
-
-		struct queuedCommand
-		{
-			VkSemaphore sema;
-			VkCommandBuffer cmd;
-		};
-
-		withError<queuedCommand> queueCommand(const std::function<void(VkCommandBuffer cmd)>& function);
+		// Mutex and CMD for immediate submits.
+		co::mutex mImmediateMu;
+		VkCommandBuffer mImmediateCmd;
+		
+		co::mutex mBatchMu;
+		VkSemaphore mBatchSema;
+		uint64_t mCurrentSignalValue;
+		batch mCurrentBatch;
+		std::deque<batch> mFreeBatches;
+		std::deque<batch> mInFlightBatches;
 	};
+
+
+	template<class F>
+	inline auto submit::withQueue(F&& f)
+	{
+		std::lock_guard l{ mGraphicsQueueMu };
+		return f(mQueue);
+	}
 }

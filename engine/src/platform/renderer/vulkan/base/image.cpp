@@ -256,9 +256,9 @@ namespace engine
 					VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT
 				);
 			},
-			[=]()
+			[allocator = mAllocator, buf = uploadbuffer.value()]()
 			{
-				vulkanBuffer::destroyBuffer(mAllocator, uploadbuffer.value());
+				vulkanBuffer::destroyBuffer(allocator, buf);
 			}
 		);
 		if (err)
@@ -376,10 +376,10 @@ namespace engine
 					VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT
 				);
 			},
-			[=]()
+			[allocator = mAllocator, buf = uploadbuffer.value(), mipBuf = mipUploadbuffer.value()]()
 			{
-				vulkanBuffer::destroyBuffer(mAllocator, uploadbuffer.value());
-				vulkanBuffer::destroyBuffer(mAllocator, mipUploadbuffer.value());
+				vulkanBuffer::destroyBuffer(allocator, buf);
+				vulkanBuffer::destroyBuffer(allocator, mipBuf);
 			}
 		);
 		if (err)

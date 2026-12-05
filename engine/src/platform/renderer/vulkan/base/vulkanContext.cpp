@@ -33,9 +33,18 @@ namespace engine
 		mCtx(ctx), 
 		sChain(ctx->config.inner.graphics.framesInFlight)
 	{
-		mErr = initVulkan(window);
+		VkQueue queue = VK_NULL_HANDLE;
+		uint32_t queueFamily = 0;
+
+		mErr = initVulkan(window, queue, queueFamily);
 		if (mErr)
 			return;
+
+		if (queue == VK_NULL_HANDLE)
+		{
+			mErr = error{ "can't init graphics queue"};
+			return;
+		}
 
 		mErr = setLimits();
 		if (mErr)
@@ -43,11 +52,11 @@ namespace engine
 
 		chooseGraphicsPreset();
 
-		mErr = initImmediateSubmit();
+		mErr = initImmediateSubmit(queue, queueFamily);
 		if (mErr)
 			return;
 
-		mErr = initSwapchain(window->getFbWidth(), window->getFbHeight());
+		mErr = initSwapchain(queueFamily, window->getFbWidth(), window->getFbHeight());
 		if (mErr)
 			return;
 
@@ -68,14 +77,14 @@ namespace engine
 	{
 		sChain.destroy();
 		
-		auto swapChainErr = sChain.build(iSubmit, width, height, graphicsQueueFamily);
+		auto swapChainErr = sChain.build(iSubmit, width, height);
 		if (swapChainErr)
 			return swapChainErr;
 
 		return {};
 	}
 
-	error vulkanContext::initVulkan(std::shared_ptr<window> window)
+	error vulkanContext::initVulkan(std::shared_ptr<window> window, VkQueue& queue, uint32_t& queueFamily)
 	{
 		vkb::InstanceBuilder builder;
 
@@ -185,8 +194,8 @@ namespace engine
 		device = vkbDevice.device;
 		physicalDevice = pDevice.physical_device;
 
-		graphicsQueue = vkbDevice.get_queue(vkb::QueueType::graphics).value();
-		graphicsQueueFamily = vkbDevice.get_queue_index(vkb::QueueType::graphics).value();
+		queue = vkbDevice.get_queue(vkb::QueueType::graphics).value();
+		queueFamily = vkbDevice.get_queue_index(vkb::QueueType::graphics).value();
 
 		VmaAllocatorCreateInfo allocatorInfo = {};
 		allocatorInfo.physicalDevice = physicalDevice;
@@ -208,6 +217,7 @@ namespace engine
 
 		return {};
 	}
+
 	error vulkanContext::setLimits()
 	{
 		VkPhysicalDeviceProperties props{};
@@ -241,9 +251,9 @@ namespace engine
 		return {};
 	}
 
-	error vulkanContext::initImmediateSubmit()
+	error vulkanContext::initImmediateSubmit(VkQueue queue, uint32_t queueFamily)
 	{
-		error err = iSubmit.init(mCtx, device, graphicsQueue, graphicsQueueFamily);
+		error err = iSubmit.init(mCtx, device, queue, queueFamily);
 		if (err)
 			return err;
 
@@ -265,11 +275,11 @@ namespace engine
 		return {};
 	}
 
-	error vulkanContext::initSwapchain(uint32_t width, uint32_t height)
+	error vulkanContext::initSwapchain(uint32_t queueFamilty, uint32_t width, uint32_t height)
 	{
-		sChain.init(allocator, device, surface, physicalDevice, iSubmit, preset);
+		sChain.init(allocator, device, surface, physicalDevice, iSubmit, preset, queueFamilty);
 
-		error err = sChain.build(iSubmit, width, height, graphicsQueueFamily);
+		error err = sChain.build(iSubmit, width, height);
 		if (err)
 			return err;
 

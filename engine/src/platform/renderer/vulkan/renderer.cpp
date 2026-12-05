@@ -293,6 +293,8 @@ namespace engine
 			const renderer::sceneModelState& renderModelState = mPackage->getModelStateToRender(frameIndex);
 			const renderer::sceneLightState& renderLightState = mPackage->getLightStateToRender(frameIndex);
 
+			renderer::renderParams params = mPackage->getRenderParams();
+
 			// Prepare to render, add/update then delete entities.
 			{
 				err = addToRender(renderModelState.addedEntities, frameIndex);
@@ -324,8 +326,6 @@ namespace engine
 				if (err)
 					return err;
 			}
-
-			renderer::renderParams params = mPackage->getRenderParams();
 
 			err = mResourceManager->updateDescriptors(frameIndex);
 			if (err)
@@ -361,13 +361,10 @@ namespace engine
 
 			mPrevFrameRenderParams = params;
 
-			// Register all queued events from submit, get semaphores to wait upon before render.
-			auto waitSema = mVulkanCtx->iSubmit.getCurrentSemaInUse();
-			std::vector<VkSubmitInfo2> commands = mVulkanCtx->iSubmit.getSumbitedCommands();
-
-			auto vkResult = vkQueueSubmit2(mVulkanCtx->graphicsQueue, uint32_t(commands.size()), commands.data(), nullptr);
-			if (vkResult != VK_SUCCESS)
-				return vkResultToStr(vkResult);
+			// Submit all queued commands. Also get wait info with needed wait val.
+			auto batchWaitInfo = mVulkanCtx->iSubmit.submitCurrentBatch();
+			if (!batchWaitInfo)
+				return batchWaitInfo.err();
 
 			updateProfInfo(deltaTime, frameIndex);
 
@@ -394,14 +391,12 @@ namespace engine
 			if (resetResult)
 				return resetResult.err();
 
-			//naming it cmd for shorter writing
 			VkCommandBuffer cmd = mVulkanCtx->sChain.getCommandBuffer();
 
-			//begin the command buffer recording. We will use this command buffer exactly once, so we want to let vulkan know that
 			VkCommandBufferBeginInfo cmdBeginInfo = commandBufferBeginInfo(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
 
 			// start recording.
-			vkResult = vkBeginCommandBuffer(cmd, &cmdBeginInfo);
+			auto vkResult = vkBeginCommandBuffer(cmd, &cmdBeginInfo);
 			if (vkResult != VK_SUCCESS)
 				return vkResultToStr(vkResult);
 
@@ -536,37 +531,37 @@ namespace engine
 			std::vector<VkSemaphoreSubmitInfo> waitInfo{};
 			std::vector<VkSemaphoreSubmitInfo> signalInfo{};
 
+			// Register swapChain sema to wait upon.
 			waitInfo.push_back(semaphoreSubmitInfo(VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT_KHR, mVulkanCtx->sChain.getSwapchainSemaphore()));
 			signalInfo.push_back(semaphoreSubmitInfo(VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT, mVulkanCtx->sChain.getRenderSemaphore()));
 
-			for (auto& sema : waitSema)
-				waitInfo.push_back(semaphoreSubmitInfo(
-					VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT |
-					VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT |
-					VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
-					VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT |
-					VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT |
-					VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-					sema
-				));
+			// Also register waitSema of submit to wait upon.
+			for (auto& wInfo : batchWaitInfo.value())
+				waitInfo.push_back(wInfo);
 
 			VkSubmitInfo2 submit = submitInfo(&cmdinfo, signalInfo, waitInfo);
 
 			// submit command buffer to the queue and execute it.
 			// _renderFence will now block until the graphic commands finish execution.
-			vkResult = vkQueueSubmit2(mVulkanCtx->graphicsQueue, 1, &submit, mVulkanCtx->sChain.getRenderFence());
-			if (vkResult != VK_SUCCESS)
-				return vkResultToStr(vkResult);
-
-			// Delete all submitted commands and semaphores.
-			mVulkanCtx->iSubmit.deleteSemaInUse(waitSema.size());
-			mVulkanCtx->iSubmit.deleteSubmitedCommands(commands.size());
+			vkResult = mVulkanCtx->iSubmit.withQueue(
+				[&](VkQueue q)
+				{
+					return vkQueueSubmit2(q, 1, &submit, mVulkanCtx->sChain.getRenderFence());
+				}
+			);
+			if (vkResult)
+				return vkResult;
 
 			// prepare present.
 			// this will put the image we just rendered to into the visible window.
 			// we want to wait on the _renderSemaphore for that, 
 			// as its necessary that drawing commands have finished before the image is displayed to the user.
-			auto presentErr = mVulkanCtx->sChain.present(mVulkanCtx->graphicsQueue);
+			error presentErr = mVulkanCtx->iSubmit.withQueue(
+				[&](VkQueue q)
+				{
+					return mVulkanCtx->sChain.present(q);
+				}
+			);
 			if (presentErr)
 				return presentErr;
 

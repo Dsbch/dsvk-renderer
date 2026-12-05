@@ -175,7 +175,7 @@ namespace sandbox
 					mCtx->config.inner.meshlets.coneWieght,
 					mCtx->config.inner.meshlets.errorLevel
 				);
-				if (!loadedModel)
+   				if (!loadedModel)
 					return loadedModel.err();
 
 				engine::entity e{ mCtx, registry };

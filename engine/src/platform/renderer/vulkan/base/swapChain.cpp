@@ -167,9 +167,9 @@ namespace engine
 		return {};
 	}
 
-	error swapChain::build(submit& is, uint32_t width, uint32_t height, uint32_t graphicsQueueFamily)
+	error swapChain::build(submit& is, uint32_t width, uint32_t height)
 	{
-		VkCommandPoolCreateInfo commandPoolInfo = commandPoolCreateInfo(graphicsQueueFamily, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT);
+		VkCommandPoolCreateInfo commandPoolInfo = commandPoolCreateInfo(mQueueFamily, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT);
 		VkFenceCreateInfo fenceInfo = fenceCreateInfo(VK_FENCE_CREATE_SIGNALED_BIT);
 		VkSemaphoreCreateInfo semaphoreInfo = semaphoreCreateInfo(0);
 
@@ -207,7 +207,8 @@ namespace engine
 		VkSurfaceKHR surface,
 		VkPhysicalDevice chosenGPU,
 		submit& is,
-		graphicsPreset preset
+		graphicsPreset preset,
+		uint32_t queueFamily
 	)
 	{
 		mAllocator = vma;
@@ -215,6 +216,7 @@ namespace engine
 		mSurface = surface;
 		mChosenGPU = chosenGPU;
 		mPreset = preset;
+		mQueueFamily = queueFamily;
 	}
 
 	void swapChain::destroy()

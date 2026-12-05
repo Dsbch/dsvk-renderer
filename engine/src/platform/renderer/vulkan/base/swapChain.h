@@ -42,8 +42,8 @@ namespace engine
 			mFramesInFlight(framesInFlight)
 		{}
 
-		void init(VmaAllocator vma, VkDevice device, VkSurfaceKHR surface, VkPhysicalDevice chosenGPU, submit& is, graphicsPreset preset);
-		error build(submit& is, uint32_t width, uint32_t height, uint32_t graphicsQueueFamily);
+		void init(VmaAllocator vma, VkDevice device, VkSurfaceKHR surface, VkPhysicalDevice chosenGPU, submit& is, graphicsPreset preset, uint32_t queueFamily);
+		error build(submit& is, uint32_t width, uint32_t height);
 		void destroy();
 
 		void transitionCurrentSwapChainImage(
@@ -106,5 +106,6 @@ namespace engine
 		uint32_t mFramesInFlight;
 		graphicsPreset mPreset;
 		std::vector<frameData> mFrames;
+		uint32_t mQueueFamily;
 	};
 }
