@@ -65,13 +65,13 @@ namespace engine
 		return result;
 	}
 
-	withError<std::vector<mippedImages>> generateMipLevels(const std::vector<images>& images)
+	withError<std::vector<mippedMaterialImages>> generateMipLevels(const std::vector<materialImages>& materialImages)
 	{
-		std::vector<mippedImages> result{};
+		std::vector<mippedMaterialImages> result{};
 
-		for (auto& imgs : images)
+		for (auto& imgs : materialImages)
 		{
-			mippedImages crnt{};
+			mippedMaterialImages crnt{};
 
 			auto albedo = generateMipLevels(imgs.albedo);
 			if (!albedo)
@@ -371,11 +371,11 @@ namespace engine
 		}
 	}
 
-	images genDefaultMaterial(int w, int h, int ch)
+	materialImages genDefaultMaterial(int w, int h, int ch)
 	{
 		constexpr float albedoFactor[4] = { 0.7f, 0.5f, 0.45f, 1.0f };
 
-		images result{
+		materialImages result{
 			.albedo = generateAlbedoImage(w, h, ch, albedoFactor),
 			.normal = generateNormalImage(w, h, ch),
 			.metallicRoughness = generateMetallicRoughnessImage(w, h, ch, 0.5f, 0.5f),
@@ -385,13 +385,13 @@ namespace engine
 		return result;
 	};
 
-	withError<std::vector<images>> processMaterials(
+	withError<std::vector<materialImages>> processMaterials(
 		const std::filesystem::path& baseDir,
 		const cgltf_material* materialsPtr,
 		int materialCount
 	)
 	{
-		std::vector<images> result;
+		std::vector<materialImages> result;
 
 		if (materialsPtr == nullptr || materialCount <= 0)
 		{
@@ -446,7 +446,7 @@ namespace engine
 				image albedo{};
 				image normal{};
 				image metallicRoughness{};
-				images tex{};
+				materialImages tex{};
 
 				// albedo.
 				if (auto albedoTexture = material->pbr_metallic_roughness.base_color_texture.texture; albedoTexture && albedoTexture->image)

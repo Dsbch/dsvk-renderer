@@ -254,9 +254,9 @@ namespace engine
 		bool scheduledToDelete = false;
 
 		for (auto& sd : mMaterialsScheduledToDelete)
-			scheduledToDelete |= sd.second.contains(materials.hash);
+			scheduledToDelete |= sd.second.contains(materials.hash());
 
-		if (auto found = mUploadedMaterials.find(materials.hash); found != mUploadedMaterials.end() && !scheduledToDelete)
+		if (auto found = mUploadedMaterials.find(materials.hash()); found != mUploadedMaterials.end() && !scheduledToDelete)
 		{
 			return found->second.offset;
 		}
@@ -272,7 +272,7 @@ namespace engine
 			if (VkResult res = vmaVirtualAllocate(mVBlock, &allocateInfo, &allocation, &offset); res != VK_SUCCESS)
 				return error{ "materialRegistry::addMaterials: {}", vkResultToStr(res) };
 
-			mUploadedMaterials[materials.hash] = materialRegistry::virtualTextureBlock{
+			mUploadedMaterials[materials.hash()] = materialRegistry::virtualTextureBlock{
 				.offset = uint32_t(offset),
 				.size = uint32_t(allocateInfo.size),
 				.allocation = allocation,
@@ -309,7 +309,7 @@ namespace engine
 
 	withError<uint32_t> materialRegistry::getMaterialsOffset(const materials& materials)
 	{
-		if (auto found = mUploadedMaterials.find(materials.hash); found != mUploadedMaterials.end())
+		if (auto found = mUploadedMaterials.find(materials.hash()); found != mUploadedMaterials.end())
 		{
 			return found->second.offset;
 		}

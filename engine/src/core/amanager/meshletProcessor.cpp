@@ -754,8 +754,6 @@ namespace engine
 					e *= s;
 			}
 
-			crntMesh.generateHashes();
-
 			result.first.push_back(std::move(crntMesh));
 			result.second.push_back(std::move(crntMeshAttrs));
 		}

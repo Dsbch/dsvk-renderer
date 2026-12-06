@@ -26,7 +26,7 @@ namespace engine
 		if (mErr)
 			return;
 
-		mHash = img.main.hash();
+		mHash = img.hash();
 	}
 
 	vulkanTexture::~vulkanTexture()

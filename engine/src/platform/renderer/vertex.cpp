@@ -110,32 +110,34 @@ namespace engine
 		}
 	}
 
-	void mesh::generateHashes()
+	UID mesh::hash() const
 	{
-		if (meshHash != 0)
-			return;
+		if (hashVal != 0)
+			return hashVal;
 
-		UID posHash = crc64(reinterpret_cast<const uint8_t*>(positions.data()), positions.size() * sizeof(glm::vec4) / sizeof(uint8_t));
-		UID normalHash = crc64(reinterpret_cast<const uint8_t*>(normal.data()), normal.size() * sizeof(glm::vec4) / sizeof(uint8_t));
-		UID tangentHash = crc64(reinterpret_cast<const uint8_t*>(tangent.data()), tangent.size() * sizeof(glm::vec4) / sizeof(uint8_t));
-		UID jointsIndicesHash = crc64(reinterpret_cast<const uint8_t*>(jointIndices.data()), jointIndices.size() * sizeof(glm::uvec4) / sizeof(uint8_t));
-		UID weightsHash = crc64(reinterpret_cast<const uint8_t*>(weights.data()), weights.size() * sizeof(glm::vec4) / sizeof(uint8_t));
+		UID posHash = xxh3(reinterpret_cast<const uint8_t*>(positions.data()), positions.size() * sizeof(glm::vec4) / sizeof(uint8_t));
+		UID normalHash = xxh3(reinterpret_cast<const uint8_t*>(normal.data()), normal.size() * sizeof(glm::vec4) / sizeof(uint8_t));
+		UID tangentHash = xxh3(reinterpret_cast<const uint8_t*>(tangent.data()), tangent.size() * sizeof(glm::vec4) / sizeof(uint8_t));
+		UID jointsIndicesHash = xxh3(reinterpret_cast<const uint8_t*>(jointIndices.data()), jointIndices.size() * sizeof(glm::uvec4) / sizeof(uint8_t));
+		UID weightsHash = xxh3(reinterpret_cast<const uint8_t*>(weights.data()), weights.size() * sizeof(glm::vec4) / sizeof(uint8_t));
 
-		UID vertexHash = mergeCrc64({ posHash, normalHash, tangentHash, jointsIndicesHash, weightsHash });
+		UID vertexHash = mergeXXH3({ posHash, normalHash, tangentHash, jointsIndicesHash, weightsHash });
 
-		UID indexHash = crc64(reinterpret_cast<const uint8_t*>(indices.data.data()), indices.data.size() * sizeof(uint32_t) / sizeof(uint8_t));
+		UID indexHash = xxh3(reinterpret_cast<const uint8_t*>(indices.data.data()), indices.data.size() * sizeof(uint32_t) / sizeof(uint8_t));
 
-		UID primitiveHash = crc64(reinterpret_cast<const uint8_t*>(primitives.data.data()), primitives.data.size() * sizeof(uint32_t) / sizeof(uint8_t));
+		UID primitiveHash = xxh3(reinterpret_cast<const uint8_t*>(primitives.data.data()), primitives.data.size() * sizeof(uint32_t) / sizeof(uint8_t));
 
-		UID meshletHash = crc64(reinterpret_cast<const uint8_t*>(meshlets.data.data()), meshlets.data.size() * sizeof(meshlet) / sizeof(uint8_t));
+		UID meshletHash = xxh3(reinterpret_cast<const uint8_t*>(meshlets.data.data()), meshlets.data.size() * sizeof(meshletData) / sizeof(uint8_t));
 
-		meshHash = mergeCrc64({ vertexHash, meshletHash, indexHash, primitiveHash });
+		hashVal = mergeXXH3({ vertexHash, meshletHash, indexHash, primitiveHash });
+
+		return hashVal;
 	}
 
-	void materials::generateHash()
+	UID materials::hash() const
 	{
-		if (hash != 0)
-			return;
+		if (hashVal != 0)
+			return hashVal;
 
 		std::vector<UID> crcVals;
 		for (const auto& t : textures)
@@ -145,7 +147,9 @@ namespace engine
 			crcVals.push_back(t.metallicRoughness->hash());
 		}
 
-		hash = mergeCrc64(crcVals);
+		hashVal = mergeXXH3(crcVals);
+
+		return hashVal;
 	}
 
 	bool materials::hasBlendMaterials() const

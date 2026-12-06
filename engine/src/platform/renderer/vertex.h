@@ -249,9 +249,9 @@ namespace engine
 		dataWithLodLevels<uint32_t> primitives;
 		dataWithLodLevels<meshletData> meshlets;
 
-		UID meshHash = 0;
+		mutable UID hashVal = 0;
 
-		void generateHashes();
+		UID hash() const;
 	};
 
 	enum class alphaModeType
@@ -274,9 +274,9 @@ namespace engine
 		std::shared_ptr<const shader> pixelShader;
 		std::vector<materialTextures> textures;
 
-		UID hash = 0;
+		mutable UID hashVal = 0;
 
-		void generateHash();
+		UID hash() const;
 
 		bool hasBlendMaterials() const;
 	};

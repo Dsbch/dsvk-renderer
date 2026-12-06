@@ -338,7 +338,7 @@ namespace engine
 			bufferHandle vertexHandle{};
 			// Upload common vertex attributes.
 			auto handle = mPositionRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				crntMesh.positions.data(),
 				crntMesh.positions.size() * sizeof(glm::vec4),
 				mVulkanCtx->iSubmit
@@ -347,7 +347,7 @@ namespace engine
 				return handle.err();
 
 			handle = mNormalRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				crntMesh.normal.data(),
 				crntMesh.normal.size() * sizeof(glm::vec4),
 				mVulkanCtx->iSubmit
@@ -356,7 +356,7 @@ namespace engine
 				return handle.err();
 
 			handle = mTangentRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				crntMesh.tangent.data(),
 				crntMesh.tangent.size() * sizeof(glm::vec4),
 				mVulkanCtx->iSubmit
@@ -373,7 +373,7 @@ namespace engine
 			if (!crntMesh.jointIndices.empty() && !crntMesh.weights.empty())
 			{
 				handle = mJointIndexRegistry.addBlock(
-					crntMesh.meshHash,
+					crntMesh.hash(),
 					crntMesh.jointIndices.data(),
 					crntMesh.jointIndices.size() * sizeof(glm::uvec4),
 					mVulkanCtx->iSubmit
@@ -382,7 +382,7 @@ namespace engine
 					return handle.err();
 
 				handle = mWeightRegistry.addBlock(
-					crntMesh.meshHash,
+					crntMesh.hash(),
 					crntMesh.weights.data(),
 					crntMesh.weights.size() * sizeof(glm::vec4),
 					mVulkanCtx->iSubmit
@@ -406,7 +406,7 @@ namespace engine
 			}
 
 			auto indexHandle = mIndexRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				crntMesh.indices.data.data(),
 				crntMesh.indices.data.size() * sizeof(uint32_t),
 				mVulkanCtx->iSubmit
@@ -415,7 +415,7 @@ namespace engine
 				return handle.err();
 
 			auto primitivesHandle = mPrimitiveRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				crntMesh.primitives.data.data(),
 				crntMesh.primitives.data.size() * sizeof(uint32_t),
 				mVulkanCtx->iSubmit
@@ -435,7 +435,7 @@ namespace engine
 			}
 
 			handle = mMeshletAttributesRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				meshletAttrs.data(),
 				meshletAttrs.size() * sizeof(meshletAttributes),
 				mVulkanCtx->iSubmit
@@ -444,7 +444,7 @@ namespace engine
 				return handle.err();
 
 			handle = mMeshletRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				meshlets.data(),
 				meshlets.size() * sizeof(meshlet),
 				mVulkanCtx->iSubmit
@@ -471,7 +471,7 @@ namespace engine
 			crntMeshAttrs.meshletIndexLodLevelCount = packUint2(handle.value().bufferIndex, maxLodLevels);
 
 			auto perMeshHandle = mPerMeshRegistry.addBlock(
-				crntMesh.meshHash,
+				crntMesh.hash(),
 				&crntMeshAttrs,
 				sizeof(perMeshAttributes),
 				mVulkanCtx->iSubmit
@@ -481,7 +481,7 @@ namespace engine
 
 			addParams.meshesData.push_back(
 				commandBuffer::meshes{
-					.meshID = crntMesh.meshHash,
+					.meshID = crntMesh.hash(),
 					.meshHandle = perMeshHandle.value(),
 					.meshletHandle = handle.value(),
 					.meshlets = crntMesh.meshlets,
@@ -576,7 +576,7 @@ namespace engine
 
 			meshes.push_back(
 				commandBuffer::meshes{
-					.meshID = crntMesh.meshHash,
+					.meshID = crntMesh.hash(),
 					.meshlets = crntMesh.meshlets,
 				}
 				);
@@ -609,28 +609,28 @@ namespace engine
 			mJointRegistry.scheduleDeleteBlock(m.id, frameIndex);
 
 			// Mesh isn't used.
-			if (!cmd.meshIsUsed(crntMesh.meshHash, frameIndex) && !mAccumilationCommandBuffer.meshIsUsed(crntMesh.meshHash, frameIndex))
+			if (!cmd.meshIsUsed(crntMesh.hash(), frameIndex) && !mAccumilationCommandBuffer.meshIsUsed(crntMesh.hash(), frameIndex))
 			{
-				mPositionRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mPositionRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mNormalRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mNormalRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mTangentRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mTangentRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mJointIndexRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
-				mWeightRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mJointIndexRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
+				mWeightRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mIndexRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mIndexRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mPrimitiveRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mPrimitiveRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mMeshletRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mMeshletRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mMeshletAttributesRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mMeshletAttributesRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 
-				mMaterialRegistry.scheduleDeleteMaterials(m.mat.hash, frameIndex);
+				mMaterialRegistry.scheduleDeleteMaterials(m.mat.hash(), frameIndex);
 
-				mPerMeshRegistry.scheduleDeleteBlock(crntMesh.meshHash, frameIndex);
+				mPerMeshRegistry.scheduleDeleteBlock(crntMesh.hash(), frameIndex);
 			}
 		}
 	}

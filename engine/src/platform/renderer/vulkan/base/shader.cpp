@@ -34,7 +34,7 @@ namespace engine
 		if (!loadShaderModule(mSrc, mDevice, &mShaderModule))
 			mErr = error{"can't create shader"};
 
-		mHash = crc64(reinterpret_cast<const uint8_t*>(mSrc.data()), mSrc.size());
+		mHash = xxh3(reinterpret_cast<const uint8_t*>(mSrc.data()), mSrc.size());
 	}
 
 	vulkanShader::~vulkanShader()

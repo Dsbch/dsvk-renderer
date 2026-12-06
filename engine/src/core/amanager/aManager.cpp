@@ -37,7 +37,7 @@ namespace engine
 
 	static UID key(const std::string& path)
 	{
-		return crc64(reinterpret_cast<const uint8_t*>(std::filesystem::canonical(path).string().data()), std::filesystem::canonical(path).string().size());
+		return xxh3(reinterpret_cast<const uint8_t*>(std::filesystem::canonical(path).string().data()), std::filesystem::canonical(path).string().size());
 	}
 
 	withError<std::shared_ptr<const shader>> aManager::loadShader(const std::string& path)
@@ -81,7 +81,7 @@ namespace engine
 			.alphaMode = alphaModeType::opaque,
 		};
 
-		images defMat = genDefaultMaterial(1024, 1024, 4);
+		materialImages defMat = genDefaultMaterial(1024, 1024, 4);
 
 		auto albedo = loadTexture(defMat.albedo);
 		if (!albedo)
@@ -135,7 +135,7 @@ namespace engine
 
 		{
 			co::mutex_guard l{ mShaderMu };
-			auto loadRes = mLoadedTextures.get(img.main.hash());
+			auto loadRes = mLoadedTextures.get(img.hash());
 			if (loadRes)
 				return loadRes.value();
 		}
@@ -146,7 +146,7 @@ namespace engine
 
 		{
 			co::mutex_guard l{ mShaderMu };
-			mLoadedTextures.put(img.main.hash(), texture.value());
+			mLoadedTextures.put(img.hash(), texture.value());
 		}
 
 		return texture.value();
@@ -463,13 +463,13 @@ namespace engine
 		if (!materials)
 			return materials.err();
 
-		auto mippedImages = generateMipLevels(materials.value());
-		if (!mippedImages)
-			return mippedImages.err();
+		auto mippedMaterialImages = generateMipLevels(materials.value());
+		if (!mippedMaterialImages)
+			return mippedMaterialImages.err();
 
-		for (int i = 0; i < mippedImages.value().size(); i++)
+		for (int i = 0; i < mippedMaterialImages.value().size(); i++)
 		{
-			auto t = mippedImages.value()[i];
+			auto t = mippedMaterialImages.value()[i];
 
 			materialTextures mt{};
 
@@ -516,8 +516,6 @@ namespace engine
 			return pixel.err();
 
 		result->mat.pixelShader = pixel.value();
-
-		result->mat.generateHash();
 
 		cgltf_free(data);
 

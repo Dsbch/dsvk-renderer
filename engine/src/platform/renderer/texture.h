@@ -11,13 +11,14 @@ namespace engine
 		int padding;
 		int channels;
 		bool compressed;
+		mutable UID hashVal = 0;
 
 		UID hash() const
 		{
-			if (compressed)
-				return crc64(data.data(), w * h * channels / 4);
+			if (hashVal == 0)
+				hashVal = xxh3(data.data(), data.size());
 
-			return crc64(data.data(), w * h * channels);
+			return hashVal;
 		}
 
 		size_t getSize() const
@@ -40,6 +41,25 @@ namespace engine
 	{
 		image main;
 		std::vector<image> mipLevels;
+		mutable UID hashVal = 0;
+
+		UID hash() const
+		{
+			if (hashVal == 0)
+			{
+				std::vector<UID> hashes;
+				hashes.reserve(mipLevels.size() + 1);
+
+				hashes.push_back(main.hash());
+
+				for (const auto& m : mipLevels)
+					hashes.push_back(m.hash());
+
+				hashVal = mergeXXH3(hashes);
+			}
+
+			return hashVal;
+		}
 	};
 
 	enum imageChannel

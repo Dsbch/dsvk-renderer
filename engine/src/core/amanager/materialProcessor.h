@@ -13,8 +13,8 @@ namespace engine
 	{
 		int w, h, channels;
 	};
-	
-	struct images
+
+	struct materialImages
 	{
 		image albedo;
 		image normal;
@@ -22,7 +22,7 @@ namespace engine
 		alphaModeType alphaMode;
 	};
 
-	struct mippedImages
+	struct mippedMaterialImages
 	{
 		imageWithMipLevels albedo;
 		imageWithMipLevels normal;
@@ -30,23 +30,22 @@ namespace engine
 	};
 
 	withError<imageWithMipLevels> generateMipLevels(const image& img);
-	withError<std::vector<mippedImages>> generateMipLevels(const std::vector<images>& images);
+	withError<std::vector<mippedMaterialImages>> generateMipLevels(const std::vector<materialImages>& materialImages);
 
 	image compressTextureBC7(const image& img);
 
 	withError<imageInfo> getImageInfo(const cgltf_texture* texture, const std::filesystem::path& baseDir);
 
 	withError<image> processTexture(const cgltf_texture* texture, const std::filesystem::path& baseDir);
-	
+
 	error applyBaseFactor(image& img, float factor[4]);
 
 	void applyMetallicRoughnessFactor(image& img, float metallic, float roughness);
 
-
 	image generateNormalImage(int w, int h, int ch);
 	image generateAlbedoImage(int w, int h, int ch, const float albedoFactor[4]);
 	image generateMetallicRoughnessImage(int w, int h, int ch, float metallicFactor, float roughnessFactor);
-	images genDefaultMaterial(int w, int h, int ch);
+	materialImages genDefaultMaterial(int w, int h, int ch);
 
-	withError<std::vector<images>> processMaterials(const std::filesystem::path& baseDir, const cgltf_material* materialsPtr, int materialCount);
+	withError<std::vector<materialImages>> processMaterials(const std::filesystem::path& baseDir, const cgltf_material* materialsPtr, int materialCount);
 }

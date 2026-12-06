@@ -38,6 +38,7 @@ project "engine"
       "../vendor/spdlog/include",
       "../vendor/glm",
       "../vendor/stb",
+      "../vendor/xxhash",
       "../vendor/entt/src",
       "../vendor/meshoptimizer/src",
       "../vendor/cgltf",

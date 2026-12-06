@@ -37,3 +37,6 @@
 [submodule "vendor/coost"]
 	path = vendor/coost
 	url = https://github.com/idealvin/coost.git
+[submodule "vendor/xxhash"]
+	path = vendor/xxhash
+	url = https://github.com/Cyan4973/xxHash.git
