@@ -36,7 +36,7 @@ namespace engine
 
 	withError<imageInfo> getImageInfo(const cgltf_texture* texture, const std::filesystem::path& baseDir);
 
-	withError<image> processTexture(const cgltf_texture* texture, const std::filesystem::path& baseDir);
+	withError<image> processTexture(const cgltf_texture* texture, const std::filesystem::path& baseDir, bool isLinear);
 
 	error applyBaseFactor(image& img, float factor[4]);
 

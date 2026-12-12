@@ -195,6 +195,56 @@ namespace sandbox
 				e.addComponent<engine::newEntityComponent>();
 			}
 
+			if (keyPressedEvent->getKey() == engine::key::z)
+			{
+				auto loadedModel = mCtx->mAmanager->loadModelGLTF(
+					"../assets/catapult.glb",
+					mCtx->config.inner.meshlets.maxTriangles,
+					mCtx->config.inner.meshlets.maxVert,
+					mCtx->config.inner.meshlets.coneWieght,
+					mCtx->config.inner.meshlets.errorLevel
+				);
+				if (!loadedModel)
+					return loadedModel.err();
+
+				// 10^3 = 1K animated models in total.
+				const int gridCount = 10;
+
+				// Increase these bounds to spread the models further apart
+				const float minExtent = -20.0f;
+				const float maxExtent = 20.0f;
+				const float extentRange = maxExtent - minExtent;
+
+				glm::vec3 scale = glm::vec3(0.1f);
+				glm::vec3 rotation = glm::vec3(0.0f);
+
+				for (int x = 0; x < gridCount; ++x)
+				{
+					float posX = minExtent + extentRange * (static_cast<float>(x) / static_cast<float>(gridCount - 1));
+
+					for (int y = 0; y < gridCount; ++y)
+					{
+						float posY = minExtent + extentRange * (static_cast<float>(y) / static_cast<float>(gridCount - 1));
+
+						for (int z = 0; z < gridCount; ++z)
+						{
+							float posZ = minExtent + extentRange * (static_cast<float>(z) / static_cast<float>(gridCount - 1));
+
+							engine::entity e{ mCtx, registry };
+
+							glm::vec3 translation = glm::vec3(posX, posY, posZ);
+
+							e.addComponent<engine::transformComponent>(translation, scale, rotation);
+							e.addComponent<engine::meshComponent>(loadedModel.value()->meshData, loadedModel.value()->perMeshData);
+							e.addComponent<engine::materialComponent>(loadedModel.value()->mat);
+							e.addComponent<engine::newEntityComponent>();
+							e.addComponent<engine::animationComponent>(loadedModel.value()->animAsset);
+							e.addComponent<engine::enableAnimationComponent>(0, 1.0f);
+						}
+					}
+				}
+			}
+
 			if (keyPressedEvent->getKey() == engine::key::h)
 			{
 				auto loadedModel = mCtx->mAmanager->loadModelGLTF(

@@ -77,7 +77,7 @@ void psmain(meshOutput input)
     
     float4 albedo = materials[input.materialBase].SampleLevel(materialsSampler[input.materialBase], input.uv, 0);
     
-    clipMap[voxelCoords] = float4(albedo.xyz, 1.0f);
+    clipMap[voxelCoords] = float4(toSRGB(albedo.xyz), 1.0f);
 }
 
 // PIXEL SHADER END.

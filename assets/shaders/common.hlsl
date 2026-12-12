@@ -16,8 +16,6 @@
 
 #define PI 3.14159265359f
 
-#define GAMMA 2.2f
-
 #define EPSILON 0.00001f
 
 #define MAX_UINT 4294967295
@@ -726,14 +724,15 @@ float geometrySmith(float3 n, float3 v, float3 l, float roughness)
     return ggx1 * ggx2;
 }
 
-float3 toRGB(float3 color)
+// sRGB transfer functions IEC 61966-2-1 https://en.wikipedia.org/wiki/SRGB.
+float3 toRGB(float3 c)
 {
-    return pow(color, GAMMA);
+    return select(c <= 0.04045f, c / 12.92f, pow((c + 0.055f) / 1.055f, 2.4f));
 }
 
-float3 toSRGB(float3 color)
+float3 toSRGB(float3 l)
 {
-    return pow(color, 1.0f / GAMMA);
+    return select(l <= 0.0031308f, l * 12.92f, 1.055f * pow(l, 1.0f / 2.4f) - 0.055f);
 }
 
 bool hasFlag(uint mask, uint flag)

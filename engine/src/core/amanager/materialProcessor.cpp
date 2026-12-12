@@ -8,14 +8,15 @@
 
 namespace engine
 {
-	static float toRGB(float color)
+	// sRGB transfer functions IEC 61966-2-1 https://en.wikipedia.org/wiki/SRGB.
+	static float toRGB(float c)
 	{
-		return pow(color, 2.2f);
+		return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
 	}
 
-	static float toSRGB(float color)
+	static float toSRGB(float l)
 	{
-		return pow(color, 1.0f / 2.2f);
+		return l <= 0.0031308f ? l * 12.92f : 1.055f * std::pow(l, 1.0f / 2.4f) - 0.055f;
 	}
 
 	withError<imageWithMipLevels> generateMipLevels(const image& img)
@@ -49,15 +50,29 @@ namespace engine
 			mip.h = mipHeight;
 			mip.channels = img.channels;
 			mip.compressed = false;
+			mip.isLinear = img.isLinear;
 			mip.data.resize(mip.w * mip.h * mip.channels);
 
-			uint8_t* resizeRes = stbir_resize_uint8_linear(
-				srcData, srcWidth, srcHeight, 0,
-				mip.data.data(), mipWidth, mipHeight, 0,
-				(stbir_pixel_layout)img.channels
-			);
-			if (!resizeRes)
-				return error{ "generateMipLevels stbir_resize_uint8_linear err" };
+			if (img.isLinear)
+			{
+				uint8_t* resizeRes = stbir_resize_uint8_linear(
+					srcData, srcWidth, srcHeight, 0,
+					mip.data.data(), mipWidth, mipHeight, 0,
+					img.channels == 4 ? STBIR_4CHANNEL : (stbir_pixel_layout)img.channels
+				);
+				if (!resizeRes)
+					return error{ "generateMipLevels stbir_resize_uint8_linear err" };
+			}
+			else
+			{
+				uint8_t* resizeRes = stbir_resize_uint8_srgb(
+					srcData, srcWidth, srcHeight, 0,
+					mip.data.data(), mipWidth, mipHeight, 0,
+					(stbir_pixel_layout)img.channels
+				);
+				if (!resizeRes)
+					return error{ "generateMipLevels stbir_resize_uint8_srgb err" };
+			}
 
 			result.mipLevels.push_back(std::move(mip));
 		}
@@ -99,6 +114,7 @@ namespace engine
 	{
 		image result{
 			.channels = img.channels,
+			.isLinear = img.isLinear,
 			.compressed = true,
 		};
 
@@ -177,9 +193,11 @@ namespace engine
 		return result;
 	}
 
-	withError<image> processTexture(const cgltf_texture* texture, const std::filesystem::path& baseDir)
+	withError<image> processTexture(const cgltf_texture* texture, const std::filesystem::path& baseDir, bool isLinear)
 	{
-		image img{};
+		image img{
+			.isLinear = isLinear,
+		};
 
 		uint8_t* data = nullptr;
 
@@ -250,8 +268,8 @@ namespace engine
 		auto ptr = img.data.data();
 		for (int i = 0; i < img.h * img.w * img.channels; i += img.channels)
 		{
-			ptr[1] = uint8_t(toSRGB(toRGB(ptr[1] / 255.0f) * roughness) * 255.0f);
-			ptr[2] = uint8_t(toSRGB(toRGB(ptr[2] / 255.0f) * metallic) * 255.0f);
+			ptr[1] = uint8_t(ptr[1] / 255.0f * roughness * 255.0f);
+			ptr[2] = uint8_t(ptr[2] / 255.0f * metallic * 255.0f);
 
 			ptr += img.channels;
 		}
@@ -264,6 +282,7 @@ namespace engine
 			.w = w,
 			.h = h,
 			.channels = ch,
+			.isLinear = true,
 		};
 
 		result.data.resize(result.w * result.h * result.channels);
@@ -292,6 +311,7 @@ namespace engine
 			.w = w,
 			.h = h,
 			.channels = ch,
+			.isLinear = false,
 		};
 		result.data.resize(result.w * result.h * result.channels);
 
@@ -319,6 +339,7 @@ namespace engine
 			.w = w,
 			.h = h,
 			.channels = ch,
+			.isLinear = true,
 		};
 		result.data.resize(result.w * result.h * result.channels);
 
@@ -328,8 +349,8 @@ namespace engine
 			for (int w = 0; w < result.w; w++)
 			{
 				ptr[0] = 0;
-				ptr[1] = uint8_t(toSRGB(roughnessFactor) * 255.0f);
-				ptr[2] = uint8_t(toSRGB(metallicFactor) * 255.0f);
+				ptr[1] = uint8_t(roughnessFactor * 255.0f);
+				ptr[2] = uint8_t(metallicFactor * 255.0f);
 				ptr[3] = 0;
 
 				ptr += 4;
@@ -360,7 +381,7 @@ namespace engine
 		for (int y = 0; y < img.h; y++)
 		{
 			for (int w = 0; w < img.w; w++)
-			{	
+			{
 				if (ptr[3] >= oldCutoffByte)
 					ptr[3] = 255;
 				else
@@ -451,7 +472,7 @@ namespace engine
 				// albedo.
 				if (auto albedoTexture = material->pbr_metallic_roughness.base_color_texture.texture; albedoTexture && albedoTexture->image)
 				{
-					auto rawTexture = processTexture(albedoTexture, baseDir);
+					auto rawTexture = processTexture(albedoTexture, baseDir, false);
 					if (!rawTexture)
 						return rawTexture.err();
 
@@ -467,7 +488,7 @@ namespace engine
 				// metallic-roughness.
 				if (auto metalicRoughnesTexture = material->pbr_metallic_roughness.metallic_roughness_texture.texture; metalicRoughnesTexture && metalicRoughnesTexture->image)
 				{
-					auto rawTexture = processTexture(metalicRoughnesTexture, baseDir);
+					auto rawTexture = processTexture(metalicRoughnesTexture, baseDir, true);
 					if (!rawTexture)
 						return rawTexture.err();
 
@@ -481,7 +502,7 @@ namespace engine
 				// normal.
 				if (auto normalTexture = material->normal_texture.texture; normalTexture && normalTexture->image)
 				{
-					auto rawTexture = processTexture(normalTexture, baseDir);
+					auto rawTexture = processTexture(normalTexture, baseDir, true);
 					if (!rawTexture)
 						return rawTexture.err();
 
@@ -493,7 +514,7 @@ namespace engine
 				// oclussion, put in normal aplha channel.
 				if (auto oclussionTexture = material->occlusion_texture.texture; oclussionTexture && oclussionTexture->image)
 				{
-					auto rawTexture = processTexture(oclussionTexture, baseDir);
+					auto rawTexture = processTexture(oclussionTexture, baseDir, true);
 					if (!rawTexture)
 						return rawTexture.err();
 

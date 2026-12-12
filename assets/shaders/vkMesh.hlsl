@@ -62,7 +62,6 @@ void msmain(
         float4 worldPos = float4(transformPoint(instanceAttr.modelTransform, skVertex.position), 1.0f);
         
         vertices[idx].position = mul(dData.useDebugCamera ? dData.debugViewProjection : dData.viewProjection, worldPos);
-        
         vertices[idx].uv = skVertex.textureCoords;
         vertices[idx].materialBase = instanceAttr.globalMaterialOffset + mesh.localMaterialOffset * 3;
         vertices[idx].worldPos = worldPos.xyz;
@@ -75,7 +74,7 @@ void msmain(
 
 // PIXEL SHADER START.
 
-// All calculations are made in tangent space.
+// All calculations are made in WORLD space.
 float4 psmain(meshOutput input) : SV_TARGET
 {
         float4 albedo = materials[input.materialBase].Sample(materialsSampler[input.materialBase], input.uv);
@@ -88,23 +87,21 @@ float4 psmain(meshOutput input) : SV_TARGET
         float3x3 TBN = calculateTBN(float4(0, 0, 0, 1), input.tangent, input.normal);
         perDrawData dData = drawData[push.frameIndex];
     
-        float3 cameraPos = mul(dData.cameraPos, TBN);
-        float3 worldPos = mul(input.worldPos, TBN);
-        float3 cameraFront = normalize(mul(dData.cameraFront, TBN));
-    
         float4 metalicRoughnes = materials[input.materialBase + 2].Sample(materialsSampler[input.materialBase + 2], input.uv);
-    
         float4 normalTexture = materials[input.materialBase + 1].Sample(materialsSampler[input.materialBase + 1], input.uv);
         float3 normal = normalTexture.rgb * 2.0f - 1.0f;
         float metalic = metalicRoughnes.b;
         float roughnes = metalicRoughnes.g;
     
         normal = normalize(normal);
-
-        albedo = float4(toRGB(albedo.rgb), albedo.a);
     
+        // Normal from tangent space -> world space.
+        normal = mul(TBN, normal);
+
+        albedo = float4(albedo.rgb, albedo.a);
+        
         // render equation.
-        float3 V = normalize(cameraPos - worldPos);
+        float3 V = normalize(dData.cameraPos - input.worldPos);
         
         float3 l0 = float3(0.0f, 0.0f, 0.0f);
         
@@ -117,11 +114,11 @@ float4 psmain(meshOutput input) : SV_TARGET
             float3 lightPos = pl.light.xyz;
             float3 lightColor = pl.color;
 
-            float3 L = normalize(lightPos - worldPos);
+            float3 L = normalize(lightPos - input.worldPos);
             float3 H = normalize(L + V);
 
             // radiance per per light source.
-            float3 radiance = lightRadiance(lightColor, length(lightPos - worldPos), pl.light.w);
+            float3 radiance = lightRadiance(lightColor, length(lightPos - input.worldPos), pl.light.w);
 
             // Cook-Torrance BRDF
             float d = distributionGGX(normal, H, roughnes);

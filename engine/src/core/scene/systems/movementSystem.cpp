@@ -186,7 +186,7 @@ namespace engine
 						.uid = uid,
 						.deltaTime = deltaTime,
 					}
-				);
+					);
 			}
 		);
 
@@ -196,14 +196,19 @@ namespace engine
 		auto toUpdateAnim = std::vector<std::pair<UID, std::vector<glm::mat4>>>{};
 		toUpdateAnim.reserve(needAnimUpd.size());
 
-		for (auto& e : needAnimUpd)
-		{
-			mAnimWorkChan << e;
+		goCatch(
+			[updAnim = &needAnimUpd, workChan = mAnimWorkChan]
+			{
+				for (auto& e : *updAnim)
+				{
+					workChan << e;
 
-			if (!mAnimWorkChan.done())
-				return error{ "[movementSystem::handleAnimatedEntities] mAnimWorkChan is closed" };
-		}
-
+					if (!workChan.done())
+						LOGERROR("[movementSystem::handleAnimatedEntities] mAnimWorkChan is closed");
+				}
+			}
+		);
+		
 		while (toUpdateAnim.size() != needAnimUpd.size())
 		{
 			std::pair<UID, std::vector<glm::mat4>> m{};

@@ -10,6 +10,7 @@ namespace engine
 		int w, h;
 		int padding;
 		int channels;
+		bool isLinear;
 		bool compressed;
 		mutable UID hashVal = 0;
 

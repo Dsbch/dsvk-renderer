@@ -201,16 +201,34 @@ namespace engine
 
 		VkExtent3D size = VkExtent3D{ .width = uint32_t(rawImage.w), .height = uint32_t(rawImage.h), .depth = 1 };
 
-		VkFormat format = VK_FORMAT_R8G8B8_UNORM;
+		VkFormat format = VK_FORMAT_R8G8B8_SRGB;
+
+		if (rawImage.isLinear)
+			format = VK_FORMAT_R8G8B8_UNORM;
 
 		if (intToChannel(rawImage.channels) == rgba)
-			format = VK_FORMAT_R8G8B8A8_UNORM;
+		{
+			if (rawImage.isLinear)
+				format = VK_FORMAT_R8G8B8A8_UNORM;
+			else
+				format = VK_FORMAT_R8G8B8A8_SRGB;
+		}
 
 		if (intToChannel(rawImage.channels) == grayscale)
-			format = VK_FORMAT_R8_UNORM;
+		{
+			if (rawImage.isLinear)
+				format = VK_FORMAT_R8_UNORM;
+			else
+				format = VK_FORMAT_R8_SRGB;
+		}
 
 		if (rawImage.compressed)
-			format = VK_FORMAT_BC7_UNORM_BLOCK;
+		{
+			if (rawImage.isLinear)
+				format = VK_FORMAT_BC7_UNORM_BLOCK;
+			else
+				format = VK_FORMAT_BC7_SRGB_BLOCK;
+		}
 
 		auto newImage = createImage(size, format, usage, false);
 		if (!newImage)
@@ -288,16 +306,34 @@ namespace engine
 
 		VkExtent3D size = VkExtent3D{ .width = uint32_t(rawImage.main.w), .height = uint32_t(rawImage.main.h), .depth = 1 };
 
-		VkFormat format = VK_FORMAT_R8G8B8_UNORM;
+		VkFormat format = VK_FORMAT_R8G8B8_SRGB;
+
+		if (rawImage.main.isLinear)
+			format = VK_FORMAT_R8G8B8_UNORM;
 
 		if (intToChannel(rawImage.main.channels) == rgba)
-			format = VK_FORMAT_R8G8B8A8_UNORM;
+		{
+			if (rawImage.main.isLinear)
+				format = VK_FORMAT_R8G8B8A8_UNORM;
+			else
+				format = VK_FORMAT_R8G8B8A8_SRGB;
+		}
 
 		if (intToChannel(rawImage.main.channels) == grayscale)
-			format = VK_FORMAT_R8_UNORM;
+		{
+			if (rawImage.main.isLinear)
+				format = VK_FORMAT_R8_UNORM;
+			else
+				format = VK_FORMAT_R8_SRGB;
+		}
 
 		if (rawImage.main.compressed)
-			format = VK_FORMAT_BC7_UNORM_BLOCK;
+		{
+			if (rawImage.main.isLinear)
+				format = VK_FORMAT_BC7_UNORM_BLOCK;
+			else
+				format = VK_FORMAT_BC7_SRGB_BLOCK;
+		}
 
 		auto newImage = createImage(size, format, usage, true);
 		if (!newImage)
