@@ -45,6 +45,7 @@ struct pushConstant
     uint hzbLength;
     uint compactCapacity;
 	uint pointLightsInAScene;
+    uint directionLightsInAScene;
 };
 
 DEFINE_AS_PUSH_CONSTANT
@@ -139,6 +140,12 @@ struct pointLight
     float3 color;
 	// Position + radius.
     float4 light;
+};
+
+struct directionLight
+{
+    float3 color;
+    float3 direction;
 };
 
 // UBO START.
@@ -238,6 +245,7 @@ StructuredBuffer<float3> lineBuffer : register(t16, space0);
 // x = jobCount y = groupCountX, z = groupCountY, w = groupCountZ, and garbage uint.
 RWStructuredBuffer<meshJob> jobBuffer[] : register(u17, space0);
 StructuredBuffer<pointLight> pointLights[] : register(t18, space0);
+StructuredBuffer<directionLight> directionLights[] : register(t19, space0);
 
 // Texture bindings.
 Texture2D materials[] : register(t0, space1);
@@ -855,4 +863,45 @@ bool isMeshletVisible(uint tid, meshJob job)
     }
     
     return false;
+}
+
+float3 calculateLight(
+    float3 radiance,    
+    float3 normal,
+    float3 halfV,
+    float3 view,
+    float3 lightV,
+    float3 albedo,
+    float roughnes,
+    float metalic
+)
+{
+    // Cook-Torrance BRDF.
+    float d = distributionGGX(normal, halfV, roughnes);
+    float g = geometrySmith(normal, view, lightV, roughnes);
+    float3 f = fresnelSchlick(max(dot(halfV, view), 0.0), baseReflectivity(albedo.rgb, metalic));
+
+    float3 numerator = d * f * g;
+    float denominator = 4.0 * max(dot(normal, view), 0.0) * max(dot(normal, lightV), 0.0) + 0.0001;
+            
+    // + 0.0001 to prevent divide by zero.
+    float3 specular = numerator / denominator;
+
+    // kS is equal to Fresnel
+    float3 kS = f;
+    
+    // for energy conservation, the diffuse and specular light can't
+    // be above 1.0 (unless the surface emits light); to preserve this
+    // relationship the diffuse component (kD) should equal 1.0 - kS.
+    float3 kD = float3(1.0f, 1.0f, 1.0f) - kS;
+        
+    // multiply kD by the inverse metalness such that only non-metals.
+    // have diffuse lighting, or a linear blend if partly metal (pure metals have no diffuse light).
+    kD *= 1.0 - metalic;
+
+    // scale light by nDotL.
+    float nDotL = max(dot(normal, lightV), 0.0f);
+        
+    // note that we already multiplied the BRDF by the Fresnel (kS) so we won't multiply by kS again.
+    return (kD * albedo.rgb / PI + specular) * radiance * nDotL;
 }

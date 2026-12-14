@@ -679,6 +679,9 @@ namespace engine
 			case lightType::point:
 				mProfInfo.sceneInfo.pointLights--;
 				break;
+			case lightType::direction:
+				mProfInfo.sceneInfo.directionLights--;
+				break;
 			}
 
 			mProfInfo.inScene.erase(m.id);
@@ -692,6 +695,9 @@ namespace engine
 			{
 			case lightType::point:
 				mProfInfo.sceneInfo.pointLights++;
+				break;
+			case lightType::direction:
+				mProfInfo.sceneInfo.directionLights++;
 				break;
 			}
 

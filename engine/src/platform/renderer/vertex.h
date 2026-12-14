@@ -166,6 +166,7 @@ namespace engine
 		// Only for test porpuses.
 		// Will remove after light culling.
 		uint32_t pointLightsInAScene;
+		uint32_t directionLightsInAScene;
 	};
 
 	// Meshes that survived culling.
@@ -191,15 +192,23 @@ namespace engine
 		// Position + radius.
 		glm::vec4 light;
 	};
+
+	struct directionLight
+	{
+		glm::vec3 color;
+		glm::vec3 direction;
+	};
 }
 
-static_assert(std::is_trivially_constructible_v<engine::perInstanceAttr>&& std::is_standard_layout_v<engine::perInstanceAttr>);
-static_assert(std::is_trivially_constructible_v<engine::transform>&& std::is_standard_layout_v<engine::transform>);
-static_assert(std::is_trivially_constructible_v<engine::meshShaderCMD>&& std::is_standard_layout_v<engine::meshShaderCMD>);
-static_assert(std::is_trivially_constructible_v<engine::meshlet>&& std::is_standard_layout_v<engine::meshlet>);
-static_assert(std::is_trivially_constructible_v<engine::meshletBounds>&& std::is_standard_layout_v<engine::meshletBounds>);
-static_assert(std::is_trivially_constructible_v<engine::perMeshAttributes>&& std::is_standard_layout_v<engine::perMeshAttributes>);
-static_assert(std::is_trivially_constructible_v<engine::pointLight>&& std::is_standard_layout_v<engine::pointLight>);
+static_assert(std::is_trivially_constructible_v<engine::directionLight> && std::is_standard_layout_v<engine::directionLight>);
+static_assert(std::is_trivially_constructible_v<engine::pointLight> && std::is_standard_layout_v<engine::pointLight>);
+static_assert(std::is_trivially_constructible_v<engine::perInstanceAttr> && std::is_standard_layout_v<engine::perInstanceAttr>);
+static_assert(std::is_trivially_constructible_v<engine::transform> && std::is_standard_layout_v<engine::transform>);
+static_assert(std::is_trivially_constructible_v<engine::meshShaderCMD> && std::is_standard_layout_v<engine::meshShaderCMD>);
+static_assert(std::is_trivially_constructible_v<engine::meshlet> && std::is_standard_layout_v<engine::meshlet>);
+static_assert(std::is_trivially_constructible_v<engine::meshletBounds> && std::is_standard_layout_v<engine::meshletBounds>);
+static_assert(std::is_trivially_constructible_v<engine::perMeshAttributes> && std::is_standard_layout_v<engine::perMeshAttributes>);
+static_assert(std::is_trivially_constructible_v<engine::pointLight> && std::is_standard_layout_v<engine::pointLight>);
 static_assert(sizeof(engine::meshlet) == sizeof(engine::meshletAttributes));
 
 // Below are structs that renderer operates with.
@@ -381,7 +390,7 @@ namespace engine
 
 	enum class lightType
 	{
-		point,
+		point, direction
 	};
 
 	struct light
@@ -389,6 +398,7 @@ namespace engine
 		UID id;
 		lightType type;
 		glm::vec3 color;
+		glm::vec3 direction;
 
 		glm::vec4 pointLight;
 

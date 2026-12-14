@@ -253,6 +253,7 @@ namespace engine
 								.hzbLength = uint32_t(mResourceManager->getCurrentFrameHZB().size()),
 								.compactCapacity = mResourceManager->getCompactCapacity(),
 								.pointLightsInAScene = mResourceManager->getPointLightCount(frameIndex),
+								.directionLightsInAScene = mResourceManager->getDirectionLightCount(frameIndex),
 						};
 
 						vkCmdPushConstants(cmd, pipelineLayout, VK_SHADER_STAGE_ALL, 0, sizeof(pushConstants), &pc);
@@ -443,6 +444,7 @@ namespace engine
 							.hzbLength = uint32_t(mResourceManager->getCurrentFrameHZB().size()),
 							.compactCapacity = mResourceManager->getCompactCapacity(),
 							.pointLightsInAScene = mResourceManager->getPointLightCount(frameIndex),
+							.directionLightsInAScene = mResourceManager->getDirectionLightCount(frameIndex),
 						};
 
 						vkCmdPushConstants(cmd, pipelineLayout, VK_SHADER_STAGE_ALL, 0, sizeof(pushConstants), &pc);
@@ -692,6 +694,7 @@ namespace engine
 			.hzbLength = uint32_t(mResourceManager->getCurrentFrameHZB().size()),
 			.compactCapacity = mResourceManager->getCompactCapacity(),
 			.pointLightsInAScene = mResourceManager->getPointLightCount(frameIndex),
+			.directionLightsInAScene = mResourceManager->getDirectionLightCount(frameIndex),
 		};
 
 		vkCmdPushConstants(cmd, pipelineLayout, VK_SHADER_STAGE_ALL, 0, sizeof(pushConstants), &pc);

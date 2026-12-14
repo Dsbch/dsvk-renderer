@@ -113,6 +113,7 @@ namespace engine
 		const uint32_t getCompactCapacity() const;
 		void copyCurrentHzbToPrev(VkCommandBuffer cmd) const;
 		const uint32_t getPointLightCount(uint32_t frameIndex) const;
+		const uint32_t getDirectionLightCount(uint32_t frameIndex) const;
 	private:
 		void destroyViewPortDependantResources();
 		error buildResources(uint32_t width, uint32_t height);
@@ -129,7 +130,7 @@ namespace engine
 		
 		struct descriptorsBindings
 		{
-			uint32_t storageBufferBindings = 18;
+			uint32_t storageBufferBindings = 19;
 			uint32_t uniformBufferBindings = 1;
 			
 			uint32_t storageImageBindings = 3;
@@ -154,7 +155,8 @@ namespace engine
 			uint32_t compactBufferBinding = 15;
 			uint32_t lineBufferBinding = 16;
 			uint32_t jobBufferBinding = 17;
-			uint32_t pointLightBinding = 18;
+			uint32_t pointLightBufferBinding = 18;
+			uint32_t directionLightBufferBinding = 19;
 
 			// Texture bindings.
 			uint32_t materialArrayBinding = 0;
@@ -194,6 +196,7 @@ namespace engine
 		uint32_t mCompactCapacity;
 		std::vector<vulkanBuffer> mCompactBuffer;
 		sequentialBuffer mPointLightBuffer;
+		sequentialBuffer mDirectionLightBuffer;
 
 		// Texture buffers.
 		materialRegistry mMaterialRegistry;

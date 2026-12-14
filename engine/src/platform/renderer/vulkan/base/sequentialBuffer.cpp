@@ -47,7 +47,7 @@ namespace engine
 		mBuffers.clear();
 	}
 
-	error sequentialBuffer::addBlock(UID id, const void* data, size_t sizeInBytes, submit& is, uint32_t frameIndex)
+	error sequentialBuffer::appendBlock(UID id, const void* data, size_t sizeInBytes, submit& is, uint32_t frameIndex)
 	{
 		if (mUploadedBlocks[frameIndex].count(id) != 0)
 			return {};

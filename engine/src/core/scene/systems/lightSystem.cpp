@@ -8,7 +8,8 @@ namespace engine
 {
 	lightSystem::lightSystem(std::shared_ptr<context> ctx, std::shared_ptr<renderer::renderPackage> renderPackage)
 		: coreSystem(ctx, renderPackage)
-	{}
+	{
+	}
 
 	error lightSystem::onEvent(std::shared_ptr<registryHandle> registry, std::shared_ptr<baseEvent> e)
 	{
@@ -45,33 +46,28 @@ namespace engine
 
 	error lightSystem::handleNewLights(std::shared_ptr<registryHandle> registry)
 	{
-		error err{};
-
 		std::vector<entity> newEntites{};
 		std::vector<light> newLights{};
 
-		// Animated.
-		registry->forEach<uidComponent, lightComponent, newEntityComponent>(
+		registry->forEach<uidComponent, pointLightComponent, newEntityComponent>(
 			entt::exclude<deleteComponent>,
-			[&](entt::entity e, uidComponent uid, lightComponent l)
+			[&](entt::entity e, uidComponent uid, pointLightComponent l)
 			{
-				if (err)
-					return;
-
-				newLights.push_back(
-					light{
-						.id = uid.uid,
-						.type = l.type,
-						.color = l.color,
-						.pointLight = l.pointLight,
-					}
-					);
+				newLights.push_back(l.toLight(uid.uid));
 
 				newEntites.push_back({ mCtx, e, registry });
 			}
 		);
-		if (err)
-			return err;
+
+		registry->forEach<uidComponent, directionLightComponent, newEntityComponent>(
+			entt::exclude<deleteComponent>,
+			[&](entt::entity e, uidComponent uid, directionLightComponent l)
+			{
+				newLights.push_back(l.toLight(uid.uid));
+
+				newEntites.push_back({ mCtx, e, registry });
+			}
+		);
 
 		for (auto& m : newLights)
 			mRenderPackage->addLight(m);
@@ -87,17 +83,19 @@ namespace engine
 		std::vector<light> toDestroy;
 		std::vector<entt::entity> destroyed;
 
-		registry->forEach<uidComponent, lightComponent, deleteComponent>(
-			[&](entt::entity e, uidComponent& uid, lightComponent& l)
+		registry->forEach<uidComponent, pointLightComponent, deleteComponent>(
+			[&](entt::entity e, uidComponent& uid, pointLightComponent& l)
 			{
-				toDestroy.push_back(
-					light{
-						.id = uid.uid,
-						.type = l.type,
-						.color = l.color,
-						.pointLight = l.pointLight,
-					}
-					);
+				toDestroy.push_back(l.toLight(uid.uid));
+
+				destroyed.push_back(e);
+			}
+		);
+
+		registry->forEach<uidComponent, directionLightComponent, deleteComponent>(
+			[&](entt::entity e, uidComponent& uid, directionLightComponent& l)
+			{
+				toDestroy.push_back(l.toLight(uid.uid));
 
 				destroyed.push_back(e);
 			}
@@ -118,29 +116,28 @@ namespace engine
 
 	error lightSystem::handleUpdatedLights(std::shared_ptr<registryHandle> registry)
 	{
-		error err{};
-
 		std::vector<light> toUpdate{};
 		std::vector<entity> updatedEntites{};
 
-		registry->forEach<uidComponent, lightComponent, updateLightComponent>(
+		registry->forEach<uidComponent, pointLightComponent, updateLightComponent>(
 			entt::exclude<deleteComponent>,
-			[&](entt::entity e, uidComponent& uid, lightComponent& l)
+			[&](entt::entity e, uidComponent& uid, pointLightComponent& l)
 			{
-				toUpdate.push_back(
-					light{
-						.id = uid.uid,
-						.type = l.type,
-						.color = l.color,
-						.pointLight = l.pointLight,
-					}
-					);
+				toUpdate.push_back(l.toLight(uid.uid));
 
 				updatedEntites.push_back({ mCtx, e, registry });
 			}
 		);
-		if (err)
-			return err;
+
+		registry->forEach<uidComponent, directionLightComponent, updateLightComponent>(
+			entt::exclude<deleteComponent>,
+			[&](entt::entity e, uidComponent& uid, directionLightComponent& l)
+			{
+				toUpdate.push_back(l.toLight(uid.uid));
+
+				updatedEntites.push_back({ mCtx, e, registry });
+			}
+		);
 
 		for (auto& m : toUpdate)
 			mRenderPackage->updateLight(m);

@@ -18,6 +18,7 @@ namespace engine
 		uint32_t maxLodMeshlets;
 		uint32_t entities;
 		uint32_t pointLights;
+		uint32_t directionLights;
 	};
 
 	struct globalMetrics

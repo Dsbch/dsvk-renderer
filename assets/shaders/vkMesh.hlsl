@@ -105,6 +105,21 @@ float4 psmain(meshOutput input) : SV_TARGET
         
         float3 l0 = float3(0.0f, 0.0f, 0.0f);
         
+        // Direction lights are always used for each pixel light calculation.
+        [loop]
+        for (int i = 0; i < push.directionLightsInAScene; ++i)
+        {
+            directionLight dl = directionLights[push.frameIndex][i];
+        
+            float3 lightV = normalize(-dl.direction);
+            float3 halfV = normalize(lightV + V);
+    
+            // For direct light only.
+            float3 radiance = dl.color;
+        
+            l0 += calculateLight(radiance, normal, halfV, V, lightV, albedo.xyz, roughnes, metalic);
+        }
+    
         // Point lights.
         [loop]
         for (int i = 0; i < push.pointLightsInAScene; ++i)
@@ -114,42 +129,16 @@ float4 psmain(meshOutput input) : SV_TARGET
             float3 lightPos = pl.light.xyz;
             float3 lightColor = pl.color;
 
-            float3 L = normalize(lightPos - input.worldPos);
-            float3 H = normalize(L + V);
-
+            float3 lightV = normalize(pl.light.xyz - input.worldPos);
+            float3 halfV = normalize(lightV + V);
+    
             // radiance per per light source.
             float3 radiance = lightRadiance(lightColor, length(lightPos - input.worldPos), pl.light.w);
 
-            // Cook-Torrance BRDF
-            float d = distributionGGX(normal, H, roughnes);
-            float g = geometrySmith(normal, V, L, roughnes);
-            float3 f = fresnelSchlick(max(dot(H, V), 0.0), baseReflectivity(albedo.rgb, metalic));
-
-            float3 numerator = d * f * g;
-            float denominator = 4.0 * max(dot(normal, V), 0.0) * max(dot(normal, L), 0.0) + 0.0001;
-            // + 0.0001 to prevent divide by zero
-            float3 specular = numerator / denominator;
-
-            // kS is equal to Fresnel
-            float3 kS = f;
-            // for energy conservation, the diffuse and specular light can't
-            // be above 1.0 (unless the surface emits light); to preserve this
-            // relationship the diffuse component (kD) should equal 1.0 - kS.
-            float3 kD = float3(1.0f, 1.0f, 1.0f) - kS;
-        
-            // multiply kD by the inverse metalness such that only non-metals 
-            // have diffuse lighting, or a linear blend if partly metal (pure metals
-            // have no diffuse light).
-            kD *= 1.0 - metalic;
-
-            // scale light by nDotL
-            float nDotL = max(dot(normal, L), 0.0f);
-        
-            // add to outgoing radiance Lo
-            l0 += (kD * albedo.rgb / PI + specular) * radiance * nDotL; // note that we already multiplied the BRDF by the Fresnel (kS) so we won't multiply by kS again
+            l0 += calculateLight(radiance, normal, halfV, V, lightV, albedo.xyz, roughnes, metalic);
         }
 
-         // Add simple ambient lighting (constant 0.03 should be replaced with IBL or VCT)
+        // Add simple ambient lighting (constant 0.03 should be replaced with IBL or VCT)
         float3 ambient = float3(0.03, 0.03, 0.03) * albedo.rgb * normalTexture.a;
     
         float3 color = ambient + l0;

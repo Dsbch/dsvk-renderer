@@ -21,7 +21,7 @@ namespace engine
 		error build(submit& is);
 		void destroy();
 
-		error addBlock(UID id, const void* data, size_t sizeInBytes, submit& is, uint32_t frameIndex = 0);
+		error appendBlock(UID id, const void* data, size_t sizeInBytes, submit& is, uint32_t frameIndex = 0);
 		error updateBlock(UID id, const void* data, size_t sizeInBytes, submit& is, uint32_t frameIndex = 0);
 		error deleteBlock(UID id, submit& is, uint32_t frameIndex = 0);
 

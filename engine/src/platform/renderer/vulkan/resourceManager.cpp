@@ -222,10 +222,19 @@ namespace engine
 		if (mPointLightBuffer.needDescriptorUpdate())
 		{
 			auto info = mPointLightBuffer.getBufferInfo();
-			auto writeInfo = descriptorSet::getWriteInfo(mBindings.pointLightBinding, info);
+			auto writeInfo = descriptorSet::getWriteInfo(mBindings.pointLightBufferBinding, info);
 
 			mBufferDescriptorSet.updateWrite(writeInfo);
 			mPointLightBuffer.setUpdated();
+		}
+
+		if (mDirectionLightBuffer.needDescriptorUpdate())
+		{
+			auto info = mDirectionLightBuffer.getBufferInfo();
+			auto writeInfo = descriptorSet::getWriteInfo(mBindings.directionLightBufferBinding, info);
+
+			mBufferDescriptorSet.updateWrite(writeInfo);
+			mDirectionLightBuffer.setUpdated();
 		}
 
 		// Update materials.
@@ -643,7 +652,17 @@ namespace engine
 		{
 			pointLight d{ .color = l.color, .light = l.pointLight };
 		
-			error err = mPointLightBuffer.addBlock(l.id, &d, sizeof(pointLight), mVulkanCtx->iSubmit, frameIndex);
+			error err = mPointLightBuffer.appendBlock(l.id, &d, sizeof(pointLight), mVulkanCtx->iSubmit, frameIndex);
+			if (err)
+				return err;
+
+			break;
+		}
+		case lightType::direction:
+		{
+			directionLight d{ .color = l.color, .direction = l.direction };
+
+			error err = mDirectionLightBuffer.appendBlock(l.id, &d, sizeof(directionLight), mVulkanCtx->iSubmit, frameIndex);
 			if (err)
 				return err;
 
@@ -668,6 +687,16 @@ namespace engine
 
 			break;
 		}
+		case lightType::direction:
+		{
+			directionLight d{ .color = l.color, .direction = l.direction };
+
+			error err = mDirectionLightBuffer.updateBlock(l.id, &d, sizeof(directionLight), mVulkanCtx->iSubmit, frameIndex);
+			if (err)
+				return err;
+
+			break;
+		}
 		}
 
 		return {};
@@ -675,7 +704,15 @@ namespace engine
 
 	error resourceManager::removeLight(const light& l, uint32_t frameIndex)
 	{
-		return mPointLightBuffer.deleteBlock(l.id, mVulkanCtx->iSubmit, frameIndex);
+		switch (l.type)
+		{
+		case lightType::point:
+			return mPointLightBuffer.deleteBlock(l.id, mVulkanCtx->iSubmit, frameIndex);
+		case lightType::direction:
+			return mDirectionLightBuffer.deleteBlock(l.id, mVulkanCtx->iSubmit, frameIndex);
+		}
+
+		return {};
 	}
 
 	void resourceManager::bindDescriptorSets(VkCommandBuffer cmd, VkPipelineBindPoint bindPoint, VkPipelineLayout layout)
@@ -1017,8 +1054,13 @@ namespace engine
 		mAccumilationCommandBuffer.init(mCtx, mVulkanCtx->device, mVulkanCtx->allocator, mVulkanCtx->iSubmit, mCtx->config.inner.graphics.framesInFlight);
 		mLineBuffer.init(mVulkanCtx->device, mVulkanCtx->allocator, { true, false });
 		mPointLightBuffer.init(mCtx, mVulkanCtx->device, mVulkanCtx->allocator, mCtx->config.inner.graphics.framesInFlight, (2 << 13) * sizeof(pointLight));
+		mDirectionLightBuffer.init(mCtx, mVulkanCtx->device, mVulkanCtx->allocator, mCtx->config.inner.graphics.framesInFlight, (2 << 13) * sizeof(pointLight));
 
 		error err = mPointLightBuffer.build(mVulkanCtx->iSubmit);
+		if (err)
+			return err;
+
+		err = mDirectionLightBuffer.build(mVulkanCtx->iSubmit);
 		if (err)
 			return err;
 
@@ -1045,6 +1087,7 @@ namespace engine
 		mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::cmdBuf, .cmdBuf = &mAccumilationCommandBuffer });
 		mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mLineBuffer });
 		mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::seqBuf, .seqBuf = &mPointLightBuffer });
+		mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::seqBuf, .seqBuf = &mDirectionLightBuffer });
 
 		// Init visability buffers.
 		constexpr glm::uvec3 visDispatch{ 0, 1, 1 };
@@ -1390,7 +1433,13 @@ namespace engine
 
 		mBufferDescriptorSet.addBinding(
 			descriptorSet::getLayoutBindingInfo(
-				mBindings.pointLightBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+				mBindings.pointLightBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+			)
+		);
+
+		mBufferDescriptorSet.addBinding(
+			descriptorSet::getLayoutBindingInfo(
+				mBindings.directionLightBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
 			)
 		);
 
@@ -1623,5 +1672,10 @@ namespace engine
 	const uint32_t resourceManager::getPointLightCount(uint32_t frameIndex) const
 	{
 		return mPointLightBuffer.getBufferLoadedSize(frameIndex) / sizeof(pointLight);
+	}
+
+	const uint32_t resourceManager::getDirectionLightCount(uint32_t frameIndex) const
+	{
+		return mDirectionLightBuffer.getBufferLoadedSize(frameIndex) / sizeof(directionLight);
 	}
 }

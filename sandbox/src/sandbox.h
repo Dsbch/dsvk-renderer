@@ -22,17 +22,31 @@ namespace sandbox
 		engine::error onUpdate(std::shared_ptr<engine::registryHandle> registry, float deltaTime);
 		engine::error onEndUpdate(std::shared_ptr<engine::registryHandle> registry);
 	private:
-		void spawnRandomLight(std::shared_ptr<engine::registryHandle> registry);
-		void removeRandomLight(std::shared_ptr<engine::registryHandle> registry);
-		void recolorRandomLight(std::shared_ptr<engine::registryHandle> registry);
-		void orbitLight(std::shared_ptr<engine::registryHandle> registry);
+		void spawnRandomPointLight(std::shared_ptr<engine::registryHandle> registry);
+		void removeRandomPointLight(std::shared_ptr<engine::registryHandle> registry);
+		void recolorRandomPointLight(std::shared_ptr<engine::registryHandle> registry);
+		void orbitPointLight(std::shared_ptr<engine::registryHandle> registry);
+
+		void spawnRandomDirectionLight(std::shared_ptr<engine::registryHandle> registry);
+		void removeRandomDirectionLight(std::shared_ptr<engine::registryHandle> registry);
+		void updateRandomDirectionLight(std::shared_ptr<engine::registryHandle> registry);
+		void rotateDirectionLight(std::shared_ptr<engine::registryHandle> registry);
+
 		void enableNextAnimation(std::shared_ptr<engine::registryHandle> registry);
-		glm::vec3 randomLightColor();
+
+		glm::vec3 randomLightColor(float intensity);
+		glm::vec3 randomLightDirection();
+
+		// Random entity with lightComponentType that is not pending deletion, or entt::null.
+		template<typename lightComponentType>
+		entt::entity pickRandomLight(std::shared_ptr<engine::registryHandle> registry);
 
 		std::mt19937 mRng{ std::random_device{}() };
 
 		entt::entity mOrbitLight = entt::null;
 		glm::vec3 mOrbitCenter{};
 		float mOrbitAngle = 0.0f;
+
+		entt::entity mRotateLight = entt::null;
 	};
 }

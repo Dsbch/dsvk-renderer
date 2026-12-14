@@ -18,7 +18,8 @@ namespace engine
 		UID uid;
 
 		uidComponent()
-			: uid(genUID()) {}
+			: uid(genUID()) {
+		}
 	};
 
 	struct tagComponent
@@ -26,7 +27,8 @@ namespace engine
 		std::string tag;
 
 		tagComponent(const std::string& tag)
-			: tag(tag) {}
+			: tag(tag) {
+		}
 	};
 
 	struct transformComponent
@@ -64,7 +66,8 @@ namespace engine
 		std::shared_ptr<const std::vector<perMeshAttributes>> meshAttributes;
 
 		meshComponent(std::shared_ptr<const std::vector<mesh>> meshData, std::shared_ptr<const std::vector<perMeshAttributes>> meshAttributes)
-			: meshData(meshData), meshAttributes(meshAttributes) {}
+			: meshData(meshData), meshAttributes(meshAttributes) {
+		}
 	};
 
 	struct materialComponent
@@ -74,7 +77,8 @@ namespace engine
 		materialComponent(materials mat)
 			:
 			mat(mat)
-		{}
+		{
+		}
 	};
 
 	// PerInstance animation state data besides jointArray.
@@ -96,17 +100,17 @@ namespace engine
 
 			for (uint32_t i = 0; i < animAsset.animationData->size(); i++)
 			{
-				states->operator[](i) = 
+				states->operator[](i) =
 					animationState{
 						.animationIndex = i,
 						.time = 0.0f,
 						.weight = 0.0f,
-					};
+				};
 			}
 		}
 	};
 
-	struct enableAnimationComponent 
+	struct enableAnimationComponent
 	{
 		enableAnimationComponent() = default;
 
@@ -125,14 +129,48 @@ namespace engine
 		uint32_t animationIndex;
 	};
 
-	struct lightComponent
+	struct pointLightComponent
 	{
 		lightType type;
 		glm::vec3 color;
 		glm::vec4 pointLight;
 
-		lightComponent() = default;
-		lightComponent(glm::vec3 c, glm::vec4 pl) : type(lightType::point), color(c), pointLight(pl) {};
+		pointLightComponent(glm::vec3 c, glm::vec4 pl)
+			: type(lightType::point), color(c), pointLight(pl)
+		{
+		};
+
+		light toLight(UID id) const
+		{
+			return light{
+				.id = id,
+				.type = type,
+				.color = color,
+				.pointLight = pointLight,
+			};
+		}
+	};
+
+	struct directionLightComponent
+	{
+		lightType type;
+		glm::vec3 color;
+		glm::vec3 direction;
+
+		directionLightComponent(glm::vec3 c, glm::vec3 direction)
+			: type(lightType::direction), color(c), direction(direction)
+		{
+		};
+
+		light toLight(UID id) const
+		{
+			return light{
+				.id = id,
+				.type = type,
+				.color = color,
+				.direction = direction,
+			};
+		}
 	};
 }
 

@@ -6,6 +6,9 @@
 
 namespace sandbox
 {
+	static constexpr float pointLightIntensity = 10.0f;
+	static constexpr float directionLightIntensity = 2.0f;
+
 	static engine::transform generateTransform()
 	{
 		static float zPos = -1.0f;
@@ -110,7 +113,7 @@ namespace sandbox
 		{
 			engine::entity light{ mCtx, registry };
 
-			light.addComponent<engine::lightComponent>(color, pointLight);
+			light.addComponent<engine::pointLightComponent>(color, pointLight);
 			light.addComponent<engine::newEntityComponent>();
 		}
 #endif // DIST
@@ -309,25 +312,35 @@ namespace sandbox
 					entity.addOrReplaceComponent<engine::deleteComponent>();
 			}
 
-			if (keyPressedEvent && keyPressedEvent->getKey() == engine::key::j)
-				removeRandomLight(registry);
+			if (keyPressedEvent->getKey() == engine::key::one)
+				spawnRandomPointLight(registry);
 
-			if (keyPressedEvent && keyPressedEvent->getKey() == engine::key::p)
-				recolorRandomLight(registry);
+			if (keyPressedEvent->getKey() == engine::key::two)
+				removeRandomPointLight(registry);
 
-			if (keyPressedEvent && keyPressedEvent->getKey() == engine::key::l)
-				spawnRandomLight(registry);
+			if (keyPressedEvent->getKey() == engine::key::three)
+				recolorRandomPointLight(registry);
 
-			if (keyPressedEvent->getKey() == engine::key::n)
+			if (keyPressedEvent->getKey() == engine::key::four)
+				spawnRandomDirectionLight(registry);
+
+			if (keyPressedEvent->getKey() == engine::key::five)
+				removeRandomDirectionLight(registry);
+
+			if (keyPressedEvent->getKey() == engine::key::six)
+				updateRandomDirectionLight(registry);
+
+			if (keyPressedEvent->getKey() == engine::key::seven)
 				enableNextAnimation(registry);
 		}
-		
+
 		if (keyDown)
 		{
-			auto keyDown = tryCastToEventType<engine::keyDownEvent>(e, engine::eventType::keyDown);
+			if (keyDown->getKey() == engine::key::eight)
+				orbitPointLight(registry);
 
-			if (keyDown->getKey() == engine::key::p)
-				orbitLight(registry);
+			if (keyDown->getKey() == engine::key::nine)
+				rotateDirectionLight(registry);
 		}
 #endif // RELEASE || DEBUG
 
@@ -362,14 +375,46 @@ namespace sandbox
 		return {};
 	}
 
-	glm::vec3 sandboxSystem::randomLightColor()
+	glm::vec3 sandboxSystem::randomLightColor(float intensity)
 	{
 		std::uniform_real_distribution<float> channel{ 0.0f, 1.0f };
 
-		return glm::vec3{ channel(mRng), channel(mRng), channel(mRng) } * 10.0f;
+		return glm::vec3{ channel(mRng), channel(mRng), channel(mRng) } * intensity;
 	}
 
-	void sandboxSystem::spawnRandomLight(std::shared_ptr<engine::registryHandle> registry)
+	glm::vec3 sandboxSystem::randomLightDirection()
+	{
+		std::uniform_real_distribution<float> yawDist{ 0.0f, glm::radians(360.0f) };
+		std::uniform_real_distribution<float> pitchDist{ glm::radians(20.0f), glm::radians(70.0f) };
+
+		const float yaw = yawDist(mRng);
+		const float pitch = pitchDist(mRng);
+
+		return glm::vec3{ std::cos(pitch) * std::cos(yaw), -std::sin(pitch), std::cos(pitch) * std::sin(yaw) };
+	}
+
+	template<typename lightComponentType>
+	entt::entity sandboxSystem::pickRandomLight(std::shared_ptr<engine::registryHandle> registry)
+	{
+		std::vector<entt::entity> lights{};
+
+		registry->forEach<lightComponentType>(
+			entt::exclude<engine::deleteComponent>,
+			[&](entt::entity ent, lightComponentType&)
+			{
+				lights.push_back(ent);
+			}
+		);
+
+		if (lights.empty())
+			return entt::null;
+
+		std::uniform_int_distribution<size_t> index{ 0, lights.size() - 1 };
+
+		return lights[index(mRng)];
+	}
+
+	void sandboxSystem::spawnRandomPointLight(std::shared_ptr<engine::registryHandle> registry)
 	{
 		glm::vec3 cameraPos{};
 
@@ -386,28 +431,15 @@ namespace sandbox
 
 		engine::entity light{ mCtx, registry };
 
-		light.addComponent<engine::lightComponent>(randomLightColor(), glm::vec4{ position, 10.0f });
+		light.addComponent<engine::pointLightComponent>(randomLightColor(pointLightIntensity), glm::vec4{ position, 10.0f });
 		light.addComponent<engine::newEntityComponent>();
 	}
 
-	void sandboxSystem::removeRandomLight(std::shared_ptr<engine::registryHandle> registry)
+	void sandboxSystem::removeRandomPointLight(std::shared_ptr<engine::registryHandle> registry)
 	{
-		std::vector<entt::entity> lights{};
-
-		registry->forEach<engine::lightComponent>(
-			entt::exclude<engine::deleteComponent>,
-			[&](entt::entity ent, engine::lightComponent&)
-			{
-				lights.push_back(ent);
-			}
-		);
-
-		if (lights.empty())
+		entt::entity toDelete = pickRandomLight<engine::pointLightComponent>(registry);
+		if (toDelete == entt::null)
 			return;
-
-		std::uniform_int_distribution<size_t> index{ 0, lights.size() - 1 };
-
-		entt::entity toDelete = lights[index(mRng)];
 
 		if (toDelete == mOrbitLight)
 			mOrbitLight = entt::null;
@@ -417,43 +449,32 @@ namespace sandbox
 		light.addOrReplaceComponent<engine::deleteComponent>();
 	}
 
-	void sandboxSystem::recolorRandomLight(std::shared_ptr<engine::registryHandle> registry)
+	void sandboxSystem::recolorRandomPointLight(std::shared_ptr<engine::registryHandle> registry)
 	{
-		std::vector<std::pair<entt::entity, engine::lightComponent>> lights{};
-
-		registry->forEach<engine::lightComponent>(
-			entt::exclude<engine::deleteComponent>,
-			[&](entt::entity ent, engine::lightComponent& l)
-			{
-				lights.push_back({ ent, l });
-			}
-		);
-
-		if (lights.empty())
+		entt::entity ent = pickRandomLight<engine::pointLightComponent>(registry);
+		if (ent == entt::null)
 			return;
-
-		std::uniform_int_distribution<size_t> index{ 0, lights.size() - 1 };
-
-		auto [ent, l] = lights[index(mRng)];
-
-		mOrbitLight = ent;
-		mOrbitCenter = glm::vec3{ l.pointLight } - glm::vec3{ 2.0f, 0.0f, 0.0f };
-		mOrbitAngle = 0.0f;
 
 		engine::entity light{ mCtx, ent, registry };
 
-		light.addOrReplaceComponent<engine::lightComponent>(randomLightColor(), l.pointLight);
+		const glm::vec4 pointLight = light.getComponent<engine::pointLightComponent>().pointLight;
+
+		mOrbitLight = ent;
+		mOrbitCenter = glm::vec3{ pointLight } - glm::vec3{ 2.0f, 0.0f, 0.0f };
+		mOrbitAngle = 0.0f;
+
+		light.addOrReplaceComponent<engine::pointLightComponent>(randomLightColor(pointLightIntensity), pointLight);
 		light.addOrReplaceComponent<engine::updateLightComponent>();
 	}
 
-	void sandboxSystem::orbitLight(std::shared_ptr<engine::registryHandle> registry)
+	void sandboxSystem::orbitPointLight(std::shared_ptr<engine::registryHandle> registry)
 	{
 		if (mOrbitLight == entt::null)
 			return;
 
 		engine::entity light{ mCtx, mOrbitLight, registry };
 
-		engine::lightComponent* l = light.tryGetComponent<engine::lightComponent>();
+		engine::pointLightComponent* l = light.tryGetComponent<engine::pointLightComponent>();
 		if (!l)
 		{
 			mOrbitLight = entt::null;
@@ -467,7 +488,70 @@ namespace sandbox
 
 		glm::vec3 position = mOrbitCenter + 2.0f * glm::vec3{ std::cos(mOrbitAngle), 0.0f, std::sin(mOrbitAngle) };
 
-		light.addOrReplaceComponent<engine::lightComponent>(color, glm::vec4{ position, radius });
+		light.addOrReplaceComponent<engine::pointLightComponent>(color, glm::vec4{ position, radius });
+		light.addOrReplaceComponent<engine::updateLightComponent>();
+	}
+
+	void sandboxSystem::spawnRandomDirectionLight(std::shared_ptr<engine::registryHandle> registry)
+	{
+		engine::entity light{ mCtx, registry };
+
+		light.addComponent<engine::directionLightComponent>(randomLightColor(directionLightIntensity), randomLightDirection());
+		light.addComponent<engine::newEntityComponent>();
+	}
+
+	void sandboxSystem::removeRandomDirectionLight(std::shared_ptr<engine::registryHandle> registry)
+	{
+		entt::entity toDelete = pickRandomLight<engine::directionLightComponent>(registry);
+		if (toDelete == entt::null)
+			return;
+
+		if (toDelete == mRotateLight)
+			mRotateLight = entt::null;
+
+		engine::entity light{ mCtx, toDelete, registry };
+
+		light.addOrReplaceComponent<engine::deleteComponent>();
+	}
+
+	void sandboxSystem::updateRandomDirectionLight(std::shared_ptr<engine::registryHandle> registry)
+	{
+		entt::entity ent = pickRandomLight<engine::directionLightComponent>(registry);
+		if (ent == entt::null)
+			return;
+
+		mRotateLight = ent;
+
+		engine::entity light{ mCtx, ent, registry };
+
+		light.addOrReplaceComponent<engine::directionLightComponent>(randomLightColor(directionLightIntensity), randomLightDirection());
+		light.addOrReplaceComponent<engine::updateLightComponent>();
+	}
+
+	void sandboxSystem::rotateDirectionLight(std::shared_ptr<engine::registryHandle> registry)
+	{
+		if (mRotateLight == entt::null)
+			return;
+
+		engine::entity light{ mCtx, mRotateLight, registry };
+
+		engine::directionLightComponent* l = light.tryGetComponent<engine::directionLightComponent>();
+		if (!l)
+		{
+			mRotateLight = entt::null;
+			return;
+		}
+
+		const float step = 0.05f;
+		const float c = std::cos(step);
+		const float s = std::sin(step);
+
+		glm::vec3 color = l->color;
+		glm::vec3 d = l->direction;
+
+		glm::vec3 direction{ c * d.x - s * d.z, d.y, s * d.x + c * d.z };
+
+		light.addOrReplaceComponent<engine::directionLightComponent>(color, direction);
 		light.addOrReplaceComponent<engine::updateLightComponent>();
 	}
 
