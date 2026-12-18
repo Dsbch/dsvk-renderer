@@ -108,7 +108,7 @@ namespace engine
 		const commandBuffer* getOpaqueCmdBuffer(UID pixelShaderID) const;
 		const commandBuffer& getAccumilationCmdBuffer() const;
 		const vulkanBuffer& getCompactBuffer(uint32_t frameIndex) const;
-		const vulkanBuffer& getJobBuffer(uint32_t frameIndex) const;
+		const vulkanBuffer& getMeshletJobBuffer(uint32_t frameIndex) const;
 		const vulkanBuffer& getLinebuffer() const;
 		const uint32_t getCompactCapacity() const;
 		void copyCurrentHzbToPrev(VkCommandBuffer cmd) const;
@@ -130,7 +130,7 @@ namespace engine
 		
 		struct descriptorsBindings
 		{
-			uint32_t storageBufferBindings = 19;
+			uint32_t storageBufferBindings = 23;
 			uint32_t uniformBufferBindings = 1;
 			
 			uint32_t storageImageBindings = 3;
@@ -154,9 +154,13 @@ namespace engine
 			uint32_t perDrawBufferUboBinding = 14;
 			uint32_t compactBufferBinding = 15;
 			uint32_t lineBufferBinding = 16;
-			uint32_t jobBufferBinding = 17;
+			uint32_t meshletJobBufferBinding = 17;
 			uint32_t pointLightBufferBinding = 18;
 			uint32_t directionLightBufferBinding = 19;
+			uint32_t cellBufferBinding = 20;
+			uint32_t lightCellNodeBufferBinding = 21;
+			uint32_t activeCellsBufferBinding = 22;
+			uint32_t lightJobBufferBinding = 23;
 
 			// Texture bindings.
 			uint32_t materialArrayBinding = 0;
@@ -192,11 +196,15 @@ namespace engine
 		bufferRegistry mJointRegistry;
 		vulkanBuffer mLineBuffer;
 		std::vector<vulkanBuffer> mUboPerDrawBuffer;
-		std::vector<vulkanBuffer> mJobBuffer;
+		std::vector<vulkanBuffer> mMeshletJobBuffer;
 		uint32_t mCompactCapacity;
 		std::vector<vulkanBuffer> mCompactBuffer;
 		sequentialBuffer mPointLightBuffer;
 		sequentialBuffer mDirectionLightBuffer;
+		std::vector<vulkanBuffer> mCellBuffer;
+		std::vector<vulkanBuffer> mLightCellNodeBuffer;
+		std::vector<vulkanBuffer> mActiveCellsBuffer;
+		std::vector<vulkanBuffer> mLightJobBuffer;
 
 		// Texture buffers.
 		materialRegistry mMaterialRegistry;

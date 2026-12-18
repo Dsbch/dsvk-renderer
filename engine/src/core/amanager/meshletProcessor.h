@@ -28,6 +28,7 @@ namespace engine
 
 	error generateMeshlets(
 		std::span<const glm::vec4> positions,
+		std::span<const glm::vec4> normals,
 		std::span<const uint32_t> indicies,
 		std::vector<meshletData>& mOut,
 		std::vector<uint8_t>& pOut,
@@ -42,6 +43,7 @@ namespace engine
 
 	error generateLodLevel(
 		std::span<const glm::vec4> positions,
+		std::span<const glm::vec4> normals,
 		std::span<const uint32_t> i,
 		std::vector<meshletData>& meshletsOut,
 		std::vector<uint32_t>& indicesOut,

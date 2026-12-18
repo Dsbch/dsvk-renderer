@@ -134,10 +134,10 @@ namespace engine
 				{
 					// FIRST PASS.
 					{
-						vkCmdFillBuffer(cmd, mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer, 0, sizeof(uint32_t), 0u);
+						vkCmdFillBuffer(cmd, mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer, 0, sizeof(uint32_t), 0u);
 
 						pipelineBufferBarier(
-							cmd, mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer,
+							cmd, mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer,
 							VK_PIPELINE_STAGE_2_CLEAR_BIT,
 							VK_ACCESS_2_TRANSFER_WRITE_BIT,
 							VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
@@ -164,12 +164,12 @@ namespace engine
 						// Wait for compute call to finish it writes into job buffer.
 						pipelineBufferBarier(
 							cmd,
-							mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer,
+							mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer,
 							VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 							VK_ACCESS_2_SHADER_WRITE_BIT,
 							VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 							VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT,
-							uint32_t(mResourceManager->getJobBuffer(frameIndex).getSize()),
+							uint32_t(mResourceManager->getMeshletJobBuffer(frameIndex).getSize()),
 							0
 						);
 
@@ -195,7 +195,7 @@ namespace engine
 								.hzbLength = uint32_t(mResourceManager->getCurrentFrameHZB().size()),
 								.meshCount = cmdBufferCount,
 								.compactCapacity = mResourceManager->getCompactCapacity(),
-								.dispatchBuffer = mResourceManager->getJobBuffer(frameIndex),
+								.dispatchBuffer = mResourceManager->getMeshletJobBuffer(frameIndex),
 							},
 							frameIndex
 							);
@@ -311,7 +311,7 @@ namespace engine
 
 						// Wait on first pass to end it's writes to job buffer.
 						pipelineBufferBarier(
-							cmd, mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer,
+							cmd, mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer,
 							VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 							VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT,
 							VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
@@ -339,12 +339,12 @@ namespace engine
 						// Wait for compute call to finish it writes.
 						pipelineBufferBarier(
 							cmd,
-							mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer,
+							mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer,
 							VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 							VK_ACCESS_2_SHADER_WRITE_BIT,
 							VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 							VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT,
-							uint32_t(mResourceManager->getJobBuffer(frameIndex).getSize()),
+							uint32_t(mResourceManager->getMeshletJobBuffer(frameIndex).getSize()),
 							0
 						);
 
@@ -380,7 +380,7 @@ namespace engine
 								.hzbLength = uint32_t(mResourceManager->getCurrentFrameHZB().size()),
 								.meshCount = cmdBufferCount,
 								.compactCapacity = mResourceManager->getCompactCapacity(),
-								.dispatchBuffer = mResourceManager->getJobBuffer(frameIndex),
+								.dispatchBuffer = mResourceManager->getMeshletJobBuffer(frameIndex),
 							},
 							frameIndex
 							);
@@ -588,7 +588,7 @@ namespace engine
 		}
 
 		pipelineBufferBarier(
-			cmd, mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer,
+			cmd, mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer,
 			VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 			VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT,
 			VK_PIPELINE_STAGE_2_CLEAR_BIT,
@@ -597,10 +597,10 @@ namespace engine
 			0
 		);
 
-		vkCmdFillBuffer(cmd, mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer, 0, sizeof(uint32_t), 0u);
+		vkCmdFillBuffer(cmd, mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer, 0, sizeof(uint32_t), 0u);
 
 		pipelineBufferBarier(
-			cmd, mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer,
+			cmd, mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer,
 			VK_PIPELINE_STAGE_2_CLEAR_BIT,
 			VK_ACCESS_2_TRANSFER_WRITE_BIT,
 			VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
@@ -626,12 +626,12 @@ namespace engine
 		// Wait for compute call to finish it writes into job buffer.
 		pipelineBufferBarier(
 			cmd,
-			mResourceManager->getJobBuffer(frameIndex).getBuffer().buffer,
+			mResourceManager->getMeshletJobBuffer(frameIndex).getBuffer().buffer,
 			VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 			VK_ACCESS_2_SHADER_WRITE_BIT,
 			VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
 			VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT,
-			uint32_t(mResourceManager->getJobBuffer(frameIndex).getSize()),
+			uint32_t(mResourceManager->getMeshletJobBuffer(frameIndex).getSize()),
 			0
 		);
 
@@ -665,7 +665,7 @@ namespace engine
 				.hzbLength = uint32_t(mResourceManager->getCurrentFrameHZB().size()),
 				.meshCount = cmdBufferCount,
 				.compactCapacity = mResourceManager->getCompactCapacity(),
-				.dispatchBuffer = mResourceManager->getJobBuffer(frameIndex),
+				.dispatchBuffer = mResourceManager->getMeshletJobBuffer(frameIndex),
 			},
 			frameIndex
 			);

@@ -124,13 +124,13 @@ namespace engine
 		}
 
 		// Resize job buffer if needed.
-		if (size_t max = (size_t(getMaxJobCount(frameIndex)) + 1) * sizeof(meshJob); max > mJobBuffer[frameIndex].getSize())
+		if (size_t max = (size_t(getMaxJobCount(frameIndex)) + 1) * sizeof(meshJob); max > mMeshletJobBuffer[frameIndex].getSize())
 		{
 			constexpr glm::uvec3 visDispatch{ 0, 1, 1 };
 
-			mJobBuffer[frameIndex].destroy();
+			mMeshletJobBuffer[frameIndex].destroy();
 
-			error err = mJobBuffer[frameIndex].build(mVulkanCtx->iSubmit, &visDispatch, max, sizeof(glm::uvec3), true);
+			error err = mMeshletJobBuffer[frameIndex].build(mVulkanCtx->iSubmit, &visDispatch, max, sizeof(glm::uvec3), true);
 			if (err)
 				return err;
 		}
@@ -247,20 +247,20 @@ namespace engine
 
 		bool needDescriptorsUpdate = false;
 
-		for (auto& buf : mJobBuffer)
+		for (auto& buf : mMeshletJobBuffer)
 			needDescriptorsUpdate |= buf.needDescriptorUpdate();
 
 		if (needDescriptorsUpdate)
 		{
 			std::vector<VkDescriptorBufferInfo> bufferInfo{};
 
-			for (auto& b : mJobBuffer)
+			for (auto& b : mMeshletJobBuffer)
 				bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
 
-			auto writeInfo = descriptorSet::getWriteInfo(mBindings.jobBufferBinding, bufferInfo);
+			auto writeInfo = descriptorSet::getWriteInfo(mBindings.meshletJobBufferBinding, bufferInfo);
 			mBufferDescriptorSet.updateWrite(writeInfo);
 
-			for (auto& b : mJobBuffer)
+			for (auto& b : mMeshletJobBuffer)
 				b.setUpdated();
 		}
 
@@ -968,9 +968,9 @@ namespace engine
 		return mCompactBuffer[frameIndex];
 	}
 
-	const vulkanBuffer& resourceManager::getJobBuffer(uint32_t frameIndex) const
+	const vulkanBuffer& resourceManager::getMeshletJobBuffer(uint32_t frameIndex) const
 	{
-		return mJobBuffer[frameIndex];
+		return mMeshletJobBuffer[frameIndex];
 	}
 
 	const vulkanBuffer& resourceManager::getLinebuffer() const
@@ -1090,7 +1090,7 @@ namespace engine
 		mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::seqBuf, .seqBuf = &mDirectionLightBuffer });
 
 		// Init visability buffers.
-		constexpr glm::uvec3 visDispatch{ 0, 1, 1 };
+		constexpr glm::uvec4 visDispatch{ 0, 1, 1, 0 };
 
 		mCompactBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
 
@@ -1118,17 +1118,58 @@ namespace engine
 			mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mUboPerDrawBuffer[i] });
 		}
 
-		mJobBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
+		mMeshletJobBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
 
 		for (uint32_t i = 0; i < mCtx->config.inner.graphics.framesInFlight; i++)
 		{
-			mJobBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
+			mMeshletJobBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
 
-			error err = mJobBuffer[i].build(mVulkanCtx->iSubmit, &visDispatch, 2 << 24, sizeof(glm::uvec4), true);
+			error err = mMeshletJobBuffer[i].build(mVulkanCtx->iSubmit, &visDispatch, 2 << 24, sizeof(glm::uvec4), true);
 			if (err)
 				return err;
 
-			mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mJobBuffer[i] });
+			mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mMeshletJobBuffer[i] });
+		}
+
+		mLightJobBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
+		mCellBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
+		mLightCellNodeBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
+		mActiveCellsBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
+
+		// Light culling buffers.
+		for (uint32_t i = 0; i < mCtx->config.inner.graphics.framesInFlight; i++)
+		{
+			mLightJobBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
+
+			error err = mLightJobBuffer[i].build(mVulkanCtx->iSubmit, &visDispatch, 2 << 23, sizeof(glm::uvec4), true);
+			if (err)
+				return err;
+
+			mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mLightJobBuffer[i] });
+
+			mCellBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
+
+			err = mCellBuffer[i].build(mVulkanCtx->iSubmit, nullptr, 2 << 23, 0);
+			if (err)
+				return err;
+
+			mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mCellBuffer[i] });
+
+			mLightCellNodeBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
+
+			err = mLightCellNodeBuffer[i].build(mVulkanCtx->iSubmit, nullptr, 2 << 23, 0);
+			if (err)
+				return err;
+
+			mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mLightCellNodeBuffer[i] });
+			
+			mActiveCellsBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
+
+			err = mActiveCellsBuffer[i].build(mVulkanCtx->iSubmit, &visDispatch, 2 << 23, sizeof(glm::uvec4), true);
+			if (err)
+				return err;
+
+			mVulkanCtx->delQueue.addDestroyTask(destroyTask{ .type = handleType::vulkanBuf, .vulkanBuf = &mActiveCellsBuffer[i] });
 		}
 
 		// Textures.
@@ -1367,7 +1408,7 @@ namespace engine
 
 		mBufferDescriptorSet.addBinding(
 			descriptorSet::getLayoutBindingInfo(
-				mBindings.jobBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+				mBindings.meshletJobBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
 			)
 		);
 
@@ -1443,6 +1484,30 @@ namespace engine
 			)
 		);
 
+		mBufferDescriptorSet.addBinding(
+			descriptorSet::getLayoutBindingInfo(
+				mBindings.cellBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+			)
+		);
+
+		mBufferDescriptorSet.addBinding(
+			descriptorSet::getLayoutBindingInfo(
+				mBindings.lightCellNodeBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+			)
+		);
+
+		mBufferDescriptorSet.addBinding(
+			descriptorSet::getLayoutBindingInfo(
+				mBindings.activeCellsBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+			)
+		);
+
+		mBufferDescriptorSet.addBinding(
+			descriptorSet::getLayoutBindingInfo(
+				mBindings.lightJobBufferBinding, mVulkanCtx->deviceLimits.maxStorageBuffers / mBindings.storageBufferBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+			)
+		);
+
 		// Texture bindings.
 		mTextureDescriptorSet.addBinding(
 			descriptorSet::getLayoutBindingInfo(
@@ -1495,29 +1560,60 @@ namespace engine
 			return err;
 
 		// Set unchanged resource descriptors.
-		std::vector<VkDescriptorBufferInfo> bufferInfo{};
+		{
+			std::vector<VkDescriptorBufferInfo> bufferInfo{};
 
-		for (auto& b : mUboPerDrawBuffer)
-			bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
+			for (auto& b : mUboPerDrawBuffer)
+				bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
 
-		auto writeInfo = descriptorSet::getWriteInfo(mBindings.perDrawBufferUboBinding, bufferInfo, true);
-		mBufferDescriptorSet.updateWrite(writeInfo);
+			auto writeInfo = descriptorSet::getWriteInfo(mBindings.perDrawBufferUboBinding, bufferInfo, true);
+			mBufferDescriptorSet.updateWrite(writeInfo);
 
-		bufferInfo = {};
+			bufferInfo.clear();
 
-		for (auto& b : mCompactBuffer)
-			bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
+			for (auto& b : mCompactBuffer)
+				bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
 
-		writeInfo = descriptorSet::getWriteInfo(mBindings.compactBufferBinding, bufferInfo);
-		mBufferDescriptorSet.updateWrite(writeInfo);
+			writeInfo = descriptorSet::getWriteInfo(mBindings.compactBufferBinding, bufferInfo);
+			mBufferDescriptorSet.updateWrite(writeInfo);
 
-		std::vector<VkDescriptorImageInfo> clipMapInfo{ VkDescriptorImageInfo{} };
-		clipMapInfo.front().imageLayout = VK_IMAGE_LAYOUT_GENERAL;
-		clipMapInfo.front().imageView = mClipMap.img.view;
+			std::vector<VkDescriptorImageInfo> clipMapInfo{ VkDescriptorImageInfo{} };
+			clipMapInfo.front().imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+			clipMapInfo.front().imageView = mClipMap.img.view;
 
-		std::vector<VkWriteDescriptorSet> wSet = descriptorSet::getWriteInfo(mBindings.clipMapBinding, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, clipMapInfo);
+			std::vector<VkWriteDescriptorSet> wSet = descriptorSet::getWriteInfo(mBindings.clipMapBinding, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, clipMapInfo);
+			
+			mTextureDescriptorSet.updateWrite(wSet);
 
-		mTextureDescriptorSet.updateWrite(wSet);
+			// Light buffers.
+			bufferInfo.clear();
+			for (auto& b : mCellBuffer)
+				bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
+
+			writeInfo = descriptorSet::getWriteInfo(mBindings.cellBufferBinding, bufferInfo);
+			mBufferDescriptorSet.updateWrite(writeInfo);
+
+			bufferInfo.clear();
+			for (auto& b : mLightCellNodeBuffer)
+				bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
+
+			writeInfo = descriptorSet::getWriteInfo(mBindings.lightCellNodeBufferBinding, bufferInfo);
+			mBufferDescriptorSet.updateWrite(writeInfo);
+
+			bufferInfo.clear();
+			for (auto& b : mActiveCellsBuffer)
+				bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
+
+			writeInfo = descriptorSet::getWriteInfo(mBindings.activeCellsBufferBinding, bufferInfo);
+			mBufferDescriptorSet.updateWrite(writeInfo);
+
+			bufferInfo.clear();
+			for (auto& b : mLightJobBuffer)
+				bufferInfo.push_back(VkDescriptorBufferInfo{ .buffer = b.getBuffer().buffer, .offset = 0, .range = VK_WHOLE_SIZE });
+
+			writeInfo = descriptorSet::getWriteInfo(mBindings.lightJobBufferBinding, bufferInfo);
+			mBufferDescriptorSet.updateWrite(writeInfo);
+		}
 
 		updateWriteAfterViewPortChange();
 

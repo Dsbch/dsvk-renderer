@@ -281,6 +281,7 @@ namespace engine
 
 	error generateMeshlets(
 		std::span<const glm::vec4> positions,
+		std::span<const glm::vec4> normals,
 		std::span<const uint32_t> indicies,
 		std::vector<meshletData>& mOut,
 		std::vector<uint8_t>& pOut,
@@ -302,13 +303,20 @@ namespace engine
 		std::vector<uint32_t> simplyfiedIndexBuf;
 		simplyfiedIndexBuf.resize(indicies.size());
 
-		size_t actualSize = meshopt_simplify(
+		const float normalWeights[3] = { 1.0f, 1.0f, 1.0f };
+
+		size_t actualSize = meshopt_simplifyWithAttributes(
 			simplyfiedIndexBuf.data(),
 			indicies.data(),
 			indicies.size(),
 			&positions[0].x,
 			positions.size(),
 			sizeof(glm::vec4),
+			&normals[0].x,
+			sizeof(glm::vec4),
+			normalWeights,
+			3,
+			nullptr,
 			targetIndexCount,
 			errorLevel,
 			0,
@@ -396,6 +404,7 @@ namespace engine
 
 	error generateLodLevel(
 		std::span<const glm::vec4> positions,
+		std::span<const glm::vec4> normals,
 		std::span<const uint32_t> i,
 		std::vector<meshletData>& meshletsOut,
 		std::vector<uint32_t>& indicesOut,
@@ -416,6 +425,7 @@ namespace engine
 
 		error err = generateMeshlets(
 			positions,
+			normals,
 			i,
 			meshlets,
 			primitives,
@@ -538,6 +548,7 @@ namespace engine
 
 				err = generateMeshlets(
 					crntPrimitive.value().positions,
+					crntPrimitive.value().normal,
 					crntPrimitive.value().indicies,
 					meshlets,
 					primitives,
@@ -599,6 +610,7 @@ namespace engine
 
 					err = generateLodLevel(
 						crntPrimitive.value().positions,
+						crntPrimitive.value().normal,
 						crntPrimitive.value().indicies,
 						meshlets,
 						indices,

@@ -18,6 +18,8 @@ namespace engine
 #define ACCUMILATION_PASS_FLAG_BIT              (1 << 2)
 #define VOXEL_PASS_FLAG_BIT						(1 << 4)
 #define MAX_LOD_LEVELS 8
+#define POINT_LIGHT_TYPE						(1 << 0)
+#define DIRECTION_LIGHT_TYPE				    (1 << 1)
 
 	struct transform
 	{
@@ -167,6 +169,9 @@ namespace engine
 		// Will remove after light culling.
 		uint32_t pointLightsInAScene;
 		uint32_t directionLightsInAScene;
+
+		uint32_t lightJobBufferSize;
+		uint32_t lightNodeBufferSize;
 	};
 
 	// Meshes that survived culling.
@@ -198,8 +203,30 @@ namespace engine
 		glm::vec3 color;
 		glm::vec3 direction;
 	};
+
+	struct cell
+	{
+		uint32_t lightCount;
+		uint32_t nodeOffset;
+	};
+
+	struct lightCellNode
+	{
+		// First 3 bytes is offset, last one is type.
+		uint32_t lightTypeOffset;
+	};
+
+	struct lightJob
+	{
+		// First 3 bytes is offset, last one is type.
+		uint32_t lightTypeOffset;
+		uint32_t startCell;
+		uint32_t cellCount;
+	};
 }
 
+static_assert(std::is_trivially_constructible_v<engine::cell>&& std::is_standard_layout_v<engine::cell>);
+static_assert(std::is_trivially_constructible_v<engine::lightCellNode>&& std::is_standard_layout_v<engine::lightCellNode>);
 static_assert(std::is_trivially_constructible_v<engine::directionLight> && std::is_standard_layout_v<engine::directionLight>);
 static_assert(std::is_trivially_constructible_v<engine::pointLight> && std::is_standard_layout_v<engine::pointLight>);
 static_assert(std::is_trivially_constructible_v<engine::perInstanceAttr> && std::is_standard_layout_v<engine::perInstanceAttr>);
