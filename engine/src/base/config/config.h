@@ -36,8 +36,8 @@ namespace engine
 		uint32_t voxelSceneExtent = 8;
 		bool useRayMarching = false;
 	
-		float lightCellSize = 4.0f;
-		float lightGridExtent = 256.0f;
+		float lightCellSize = 2.0f;
+		float lightGridExtent = 192.0f;
 	};
 
 	struct gameLoopCfg
