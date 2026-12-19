@@ -15,9 +15,14 @@ namespace engine
 			* glm::scale(glm::mat4(1.0f), trs.scale);
 	}
 
-	uint32_t packUint2(uint32_t x, uint32_t y)
+	uint32_t packUint16Uint16(uint32_t x, uint32_t y)
 	{
 		return (x & 0xFFFF) | (y << 16);
+	}
+
+	inline uint32_t packUint24Uint8(uint32_t value, uint8_t b)
+	{
+		return (value & 0xFFFFFF) | (uint32_t(b) << 24);
 	}
 
 	void playActiveAnimations(float deltaTime, animationAsset animAsset, std::vector<animationState>& states, std::vector<glm::mat4>& out)

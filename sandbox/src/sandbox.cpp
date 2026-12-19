@@ -425,14 +425,19 @@ namespace sandbox
 			}
 		);
 
-		std::uniform_real_distribution<float> offset{ -5.0f, 5.0f };
+		constexpr float spawnBorder = 10.0f;
 
-		glm::vec3 position = cameraPos + glm::vec3{ offset(mRng), offset(mRng), offset(mRng) };
+		std::uniform_real_distribution<float> offset{ -spawnBorder, spawnBorder };
 
-		engine::entity light{ mCtx, registry };
+		for (uint32_t i = 0; i < 10; i++)
+		{
+			glm::vec3 position = cameraPos + glm::vec3{ offset(mRng), offset(mRng), offset(mRng) };
 
-		light.addComponent<engine::pointLightComponent>(randomLightColor(pointLightIntensity), glm::vec4{ position, 10.0f });
-		light.addComponent<engine::newEntityComponent>();
+			engine::entity light{ mCtx, registry };
+
+			light.addComponent<engine::pointLightComponent>(randomLightColor(pointLightIntensity), glm::vec4{ position, 10.0f });
+			light.addComponent<engine::newEntityComponent>();
+		}
 	}
 
 	void sandboxSystem::removeRandomPointLight(std::shared_ptr<engine::registryHandle> registry)

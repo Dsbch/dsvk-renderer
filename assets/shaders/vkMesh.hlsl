@@ -77,78 +77,85 @@ void msmain(
 // All calculations are made in WORLD space.
 float4 psmain(meshOutput input) : SV_TARGET
 {
-        float4 albedo = materials[input.materialBase].Sample(materialsSampler[input.materialBase], input.uv);
+    float4 albedo = materials[input.materialBase].Sample(materialsSampler[input.materialBase], input.uv);
     
         // Discard non solid geometry, in case for cutoff.
-        if (albedo.a < 0.99f)
-            discard;
+    if (albedo.a < 0.99f)
+        discard;
     
         // Model rotation is already baked into tangent and normal.
-        float3x3 TBN = calculateTBN(float4(0, 0, 0, 1), input.tangent, input.normal);
-        perDrawData dData = drawData[push.frameIndex];
+    float3x3 TBN = calculateTBN(float4(0, 0, 0, 1), input.tangent, input.normal);
+    perDrawData dData = drawData[push.frameIndex];
     
-        float4 metalicRoughnes = materials[input.materialBase + 2].Sample(materialsSampler[input.materialBase + 2], input.uv);
-        float4 normalTexture = materials[input.materialBase + 1].Sample(materialsSampler[input.materialBase + 1], input.uv);
-        float3 normal = normalTexture.rgb * 2.0f - 1.0f;
-        float metalic = metalicRoughnes.b;
-        float roughnes = metalicRoughnes.g;
+    float4 metalicRoughnes = materials[input.materialBase + 2].Sample(materialsSampler[input.materialBase + 2], input.uv);
+    float4 normalTexture = materials[input.materialBase + 1].Sample(materialsSampler[input.materialBase + 1], input.uv);
+    float3 normal = normalTexture.rgb * 2.0f - 1.0f;
+    float metalic = metalicRoughnes.b;
+    float roughnes = metalicRoughnes.g;
     
-        normal = normalize(normal);
+    normal = normalize(normal);
     
         // Normal from tangent space -> world space.
-        normal = mul(TBN, normal);
+    normal = mul(TBN, normal);
 
-        albedo = float4(albedo.rgb, albedo.a);
+    albedo = float4(albedo.rgb, albedo.a);
         
         // render equation.
-        float3 V = normalize(dData.cameraPos - input.worldPos);
+    float3 V = normalize(dData.cameraPos - input.worldPos);
         
-        float3 l0 = float3(0.0f, 0.0f, 0.0f);
+    float3 l0 = float3(0.0f, 0.0f, 0.0f);
         
-        // Direction lights are always used for each pixel light calculation.
-        [loop]
-        for (int i = 0; i < push.directionLightsInAScene; ++i)
-        {
-            directionLight dl = directionLights[push.frameIndex][i];
+    // Direction lights are always used for each pixel light calculation.
+    [loop]
+    for (int i = 0; i < push.directionLightsInAScene; ++i)
+    {
+        directionLight dl = directionLightsBuffer[push.frameIndex][i];
         
-            float3 lightV = normalize(-dl.direction);
-            float3 halfV = normalize(lightV + V);
+        float3 lightV = normalize(-dl.direction);
+        float3 halfV = normalize(lightV + V);
     
             // For direct light only.
-            float3 radiance = dl.color;
+        float3 radiance = dl.color;
         
-            l0 += calculateLight(radiance, normal, halfV, V, lightV, albedo.xyz, roughnes, metalic);
-        }
+        l0 += calculateLight(radiance, normal, halfV, V, lightV, albedo.xyz, roughnes, metalic);
+    }
     
-        // Point lights.
-        [loop]
-        for (int i = 0; i < push.pointLightsInAScene; ++i)
-        {
-            pointLight pl = pointLights[push.frameIndex][i];
-        
-            float3 lightPos = pl.light.xyz;
-            float3 lightColor = pl.color;
+    // Point lights.
+    float3 rel = input.worldPos - dData.cameraPos;
+    float border = float(push.lightGridExtent) / 2.0f;
 
-            float3 lightV = normalize(pl.light.xyz - input.worldPos);
-            float3 halfV = normalize(lightV + V);
+    lightCell cell = (lightCell) 0;
+    if (all(rel >= -border) && all(rel < border))
+        cell = lightCellBuffer[push.frameIndex][pointToCellOffset(push.lightGridExtent, push.lightCellSize, input.worldPos, dData.cameraPos)];
+    
+    [loop]
+    for (int i = 0; i < cell.lightCount; ++i)
+    {
+        pointLight pl = pointLightsBuffer[push.frameIndex][unpackUint24Uint8(lightCellNodeBuffer[push.frameIndex][cell.nodeOffset + i].lightTypeOffset).x];
+        
+        float3 lightPos = pl.light.xyz;
+        float3 lightColor = pl.color;
+
+        float3 lightV = normalize(pl.light.xyz - input.worldPos);
+        float3 halfV = normalize(lightV + V);
     
             // radiance per per light source.
-            float3 radiance = lightRadiance(lightColor, length(lightPos - input.worldPos), pl.light.w);
+        float3 radiance = lightRadiance(lightColor, length(lightPos - input.worldPos), pl.light.w);
 
-            l0 += calculateLight(radiance, normal, halfV, V, lightV, albedo.xyz, roughnes, metalic);
-        }
+        l0 += calculateLight(radiance, normal, halfV, V, lightV, albedo.xyz, roughnes, metalic);
+    }
 
-        // Add simple ambient lighting (constant 0.03 should be replaced with IBL or VCT)
-        float3 ambient = float3(0.03, 0.03, 0.03) * albedo.rgb * normalTexture.a;
+    // Add simple ambient lighting (constant 0.03 should be replaced with IBL or VCT)
+    float3 ambient = float3(0.03, 0.03, 0.03) * albedo.rgb * normalTexture.a;
     
-        float3 color = ambient + l0;
+    float3 color = ambient + l0;
 
-        // HDR tonemapping
-        color = color / (color + float3(1.0f, 1.0f, 1.0f));
+    // HDR tonemapping
+    color = color / (color + float3(1.0f, 1.0f, 1.0f));
     
-        color = toSRGB(color);
+    color = toSRGB(color);
     
-        return float4(color, albedo.a);
+    return float4(color, albedo.a);
 }
 
 // PIXEL SHADER END.

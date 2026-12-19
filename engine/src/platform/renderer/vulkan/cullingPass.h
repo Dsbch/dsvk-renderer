@@ -7,6 +7,8 @@
 
 namespace engine
 {
+	// Culling of geometry + lights.
+	// All pipelines and compute calls for culling here .
 	struct cullingPass
 	{
 	public:
@@ -27,14 +29,34 @@ namespace engine
 		  
 		error cullMeshes(VkCommandBuffer cmd, renderer::renderParams in, cullMeshletsParams params, uint32_t frameIndex);
 		error cullMeshlets(VkCommandBuffer cmd, renderer::renderParams in, cullMeshletsParams params, uint32_t frameIndex);
+	
+		struct cullLightsParams
+		{
+			// For now just light count.
+			// Later will use counter for each type of light.
+			uint32_t lightCount;
+			uint32_t lightJobBufferSize; 
+			uint32_t lightNodeBufferSize;
+			uint32_t lightCellSize;
+			uint32_t lightGridExtent;
+		};
+
+		error cullLights(VkCommandBuffer cmd, renderer::renderParams in, cullLightsParams params, uint32_t frameIndex);
 	private:
 		std::shared_ptr<context> mCtx;
 		std::shared_ptr<resourceManager> mResourceManager;
 		std::shared_ptr<vulkanContext> mVulkanCtx;
 
+		// Geometry culling pipelines.
 		computePipeline mBuildHzbPipeline;
 		computePipeline mCullingMeshPipeline;
 		computePipeline mCullingMeshletPipeline;
+
+		// Ligth culling pipelines.
+		computePipeline mLightJobGenerationPipeline;
+		computePipeline mCompactActiveCellsPipeline;
+		computePipeline mNodeInitializationPipeline;
+		computePipeline mNodeFillPipeline;
 
 		error initComputePipeline();
 	};

@@ -38,6 +38,10 @@ namespace engine
 		withError<std::shared_ptr<const shader>> getDefaultVoxelRayMarchPixelShader();
 		withError<std::shared_ptr<const shader>> getDefaultVoxelRayMarchTaskShader();
 		withError<std::shared_ptr<const shader>> getDefaultVoxelRayMarchMeshShader();
+		withError<std::shared_ptr<const shader>> getDefaultLightJobGenerationShader();
+		withError<std::shared_ptr<const shader>> getDefaultCompactActiveLightCellsShader();
+		withError<std::shared_ptr<const shader>> getDefaultCellNodeInitializationShader();
+		withError<std::shared_ptr<const shader>> getDefaultCellNodeFillShader();
 		
 		withError<std::shared_ptr<const shader>> loadShader(const std::string& path);
 		withError<materialTextures> loadDetaultMaterial();

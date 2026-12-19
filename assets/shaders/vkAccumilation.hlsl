@@ -112,7 +112,7 @@ PSOutput psmain(meshOutput input)
     [loop]
     for (int i = 0; i < push.directionLightsInAScene; ++i)
     {
-        directionLight dl = directionLights[push.frameIndex][i];
+        directionLight dl = directionLightsBuffer[push.frameIndex][i];
         
         float3 lightV = normalize(-dl.direction);
         float3 halfV = normalize(lightV + V);
@@ -124,10 +124,17 @@ PSOutput psmain(meshOutput input)
     }
     
     // Point lights.
+    float3 rel = input.worldPos - dData.cameraPos;
+    float border = float(push.lightGridExtent) / 2.0f;
+
+    lightCell cell = (lightCell) 0;
+    if (all(rel >= -border) && all(rel < border))
+        cell = lightCellBuffer[push.frameIndex][pointToCellOffset(push.lightGridExtent, push.lightCellSize, input.worldPos, dData.cameraPos)];
+    
     [loop]
-    for (int i = 0; i < push.pointLightsInAScene; ++i)
+    for (int i = 0; i < cell.lightCount; ++i)
     {
-        pointLight pl = pointLights[push.frameIndex][i];
+        pointLight pl = pointLightsBuffer[push.frameIndex][unpackUint24Uint8(lightCellNodeBuffer[push.frameIndex][cell.nodeOffset + i].lightTypeOffset).x];
         
         float3 lightPos = pl.light.xyz;
         float3 lightColor = pl.color;

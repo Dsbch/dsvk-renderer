@@ -446,6 +446,27 @@ namespace engine
 				VK_ACCESS_2_SHADER_WRITE_BIT
 			);
 
+			err = mVulkanCtx->profiler.beginTimeStamp(cmd, "cullLights", frameIndex);
+			if (err)
+				return err;
+
+			err = mCullingPass->cullLights(
+				cmd,
+				params,
+				cullingPass::cullLightsParams{
+					.lightCount = mResourceManager->getPointLightCount(frameIndex),
+					.lightJobBufferSize = uint32_t(mResourceManager->getLightJobBuffer(frameIndex).getSize() / sizeof(lightJob)),
+					.lightNodeBufferSize = uint32_t(mResourceManager->getLightCellNodeBuffer(frameIndex).getSize() / sizeof(uint32_t)),
+					.lightCellSize = uint32_t(mCtx->config.inner.graphics.lightCellSize),
+					.lightGridExtent = uint32_t(mCtx->config.inner.graphics.lightGridExtent),
+				},
+				frameIndex
+			);
+			if (err)
+				return err;
+
+			mVulkanCtx->profiler.endTimestamp(cmd, "cullLights", frameIndex);
+
 			if (mCtx->config.inner.graphics.useRayMarching)
 			{
 				err = drawAsVoxels(cmd, params, frameIndex);
@@ -468,6 +489,8 @@ namespace engine
 			mResourceManager->transitionRevealImage(cmd, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 			err = mVulkanCtx->profiler.beginTimeStamp(cmd, "drawUI", frameIndex);
+			if (err)
+				return err;
 
 			err = drawUI(cmd);
 			if (err)

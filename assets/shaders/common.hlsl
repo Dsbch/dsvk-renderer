@@ -26,6 +26,9 @@ static const float PI = 3.14159265359f;
 #define ACCUMILATION_PASS_FLAG_BIT              (1 << 2)
 #define VOXEL_PASS_FLAG_BIT                     (1 << 4)
 
+#define POINT_LIGHT_TYPE						(1 << 0)
+#define DIRECTION_LIGHT_TYPE				    (1 << 1)
+
 #define BLEND_ALPHA_MODE 1
 
 #define MESH_CONTRIBUTION_PIXELS 2.0f
@@ -44,8 +47,12 @@ struct pushConstant
     uint meshCount;
     uint hzbLength;
     uint compactCapacity;
-	uint pointLightsInAScene;
     uint directionLightsInAScene;
+    uint lightCount;
+    uint lightJobBufferSize;
+    uint lightNodeBufferSize;
+    uint lightCellSize;
+    uint lightGridExtent;
 };
 
 DEFINE_AS_PUSH_CONSTANT
@@ -218,6 +225,26 @@ struct meshOutput
     float4 tangent : TANGENT1;
 };
 
+struct lightCell
+{
+    uint lightCount;
+    uint nodeOffset;
+};
+
+struct lightCellNode
+{
+	// First 3 bytes is offset, last one is type.
+    uint lightTypeOffset;
+};
+
+struct lightJob
+{
+	// First 3 bytes is offset, last one is type.
+    uint lightTypeOffset;
+    uint startCell;
+    uint cellCount;
+};
+
 // Buffers bindigs.
 // Vertex attribs.
 StructuredBuffer<float4> positionBuffer[] : register(t0, space0);
@@ -244,8 +271,12 @@ StructuredBuffer<float3> lineBuffer : register(t16, space0);
 // First slot is:
 // x = jobCount y = groupCountX, z = groupCountY, w = groupCountZ, and garbage uint.
 RWStructuredBuffer<meshJob> jobBuffer[] : register(u17, space0);
-StructuredBuffer<pointLight> pointLights[] : register(t18, space0);
-StructuredBuffer<directionLight> directionLights[] : register(t19, space0);
+StructuredBuffer<pointLight> pointLightsBuffer[] : register(t18, space0);
+StructuredBuffer<directionLight> directionLightsBuffer[] : register(t19, space0);
+RWStructuredBuffer<lightCell> lightCellBuffer[] : register(u20, space0);
+RWStructuredBuffer<lightCellNode> lightCellNodeBuffer[] : register(u21, space0);
+RWStructuredBuffer<uint> activeCellsBuffer[] : register(u22, space0);
+RWStructuredBuffer<lightJob> lightJobBuffer[] : register(u23, space0);
 
 // Texture bindings.
 Texture2D materials[] : register(t0, space1);
@@ -353,6 +384,16 @@ uint2 unpackUint2(uint packed)
 uint packUint2(uint x, uint y)
 {
     return (x & 0xFFFF) | (y << 16);
+}
+
+uint2 unpackUint24Uint8(uint packed)
+{
+    return uint2(packed & 0xFFFFFF, packed >> 24);
+}
+
+uint packUint24Uint8(uint value, uint b)
+{
+    return (value & 0xFFFFFF) | ((b & 0xFF) << 24);
 }
 
 float3 rotate(float4 quat, float3 v)
@@ -866,7 +907,7 @@ bool isMeshletVisible(uint tid, meshJob job)
 }
 
 float3 calculateLight(
-    float3 radiance,    
+    float3 radiance,
     float3 normal,
     float3 halfV,
     float3 view,
@@ -904,4 +945,20 @@ float3 calculateLight(
         
     // note that we already multiplied the BRDF by the Fresnel (kS) so we won't multiply by kS again.
     return (kD * albedo.rgb / PI + specular) * radiance * nDotL;
+}
+
+uint gridPointToOffset(uint gridExtent, uint cellSize, int3 gridP)
+{
+    uint cellsPerAxis = gridExtent / cellSize;
+    
+    gridP += int(cellsPerAxis / 2);
+    
+    return gridP.x + gridP.y * cellsPerAxis + gridP.z * cellsPerAxis * cellsPerAxis;
+}
+
+uint pointToCellOffset(uint gridExtent, uint cellSize, float3 p, float3 camerPos)
+{
+    int3 gridP = int3(floor((p - camerPos) / float(cellSize)));
+ 
+    return gridPointToOffset(gridExtent, cellSize, gridP);
 }

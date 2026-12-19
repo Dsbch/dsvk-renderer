@@ -16,7 +16,7 @@ namespace engine
 	struct renderCfg
 	{
 		uint32_t shaderWorkGroup = 32;
-		uint32_t cullingThreadCount = 128;
+		uint32_t cullingWorkGroup = 128;
 	};
 
 	struct cameraCfg

@@ -439,8 +439,8 @@ namespace engine
 				m.triangleBufferOffset += primitivesHandle.value().offset / uint32_t(sizeof(uint32_t));
 				m.indexBufferOffset += indexHandle.value().offset / uint32_t(sizeof(uint32_t));
 
-				m.vertexTriangleIndex = packUint2(vertexHandle.bufferIndex, primitivesHandle.value().bufferIndex);
-				m.indexWeightIndex = packUint2(indexHandle.value().bufferIndex, weightHandle.bufferIndex);
+				m.vertexTriangleIndex = packUint16Uint16(vertexHandle.bufferIndex, primitivesHandle.value().bufferIndex);
+				m.indexWeightIndex = packUint16Uint16(indexHandle.value().bufferIndex, weightHandle.bufferIndex);
 			}
 
 			handle = mMeshletAttributesRegistry.addBlock(
@@ -477,7 +477,7 @@ namespace engine
 					maxLodLevels++;
 
 			crntMeshAttrs.meshletEndOffset = baseMeshletOffset + uint32_t(crntMesh.meshlets.data.size());
-			crntMeshAttrs.meshletIndexLodLevelCount = packUint2(handle.value().bufferIndex, maxLodLevels);
+			crntMeshAttrs.meshletIndexLodLevelCount = packUint16Uint16(handle.value().bufferIndex, maxLodLevels);
 
 			auto perMeshHandle = mPerMeshRegistry.addBlock(
 				crntMesh.hash(),
@@ -973,6 +973,26 @@ namespace engine
 		return mMeshletJobBuffer[frameIndex];
 	}
 
+	const vulkanBuffer& resourceManager::getLightJobBuffer(uint32_t frameIndex) const
+	{
+		return mLightJobBuffer[frameIndex];
+	}
+
+	const vulkanBuffer& resourceManager::getLightCellNodeBuffer(uint32_t frameIndex) const
+	{
+		return mLightCellNodeBuffer[frameIndex];
+	}
+
+	const vulkanBuffer& resourceManager::getActiveLightCellsBuffer(uint32_t frameIndex) const
+	{
+		return mActiveCellsBuffer[frameIndex];
+	}
+
+	const vulkanBuffer& resourceManager::getLightCellBuffer(uint32_t frameIndex) const
+	{
+		return mCellBuffer[frameIndex];
+	}
+
 	const vulkanBuffer& resourceManager::getLinebuffer() const
 	{
 		return mLineBuffer;
@@ -1137,6 +1157,10 @@ namespace engine
 		mActiveCellsBuffer.resize(mCtx->config.inner.graphics.framesInFlight);
 
 		// Light culling buffers.
+		uint32_t cellBufferSize = uint32_t(sizeof(lightCell) * std::pow(mCtx->config.inner.graphics.lightGridExtent / mCtx->config.inner.graphics.lightCellSize, 3));
+
+		constexpr std::array<uint32_t, 5> activeCellHeader{ 0, 1, 1, 0, 0 };
+
 		for (uint32_t i = 0; i < mCtx->config.inner.graphics.framesInFlight; i++)
 		{
 			mLightJobBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
@@ -1149,7 +1173,7 @@ namespace engine
 
 			mCellBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
 
-			err = mCellBuffer[i].build(mVulkanCtx->iSubmit, nullptr, 2 << 23, 0);
+			err = mCellBuffer[i].build(mVulkanCtx->iSubmit, nullptr, cellBufferSize, 0);
 			if (err)
 				return err;
 
@@ -1165,7 +1189,7 @@ namespace engine
 			
 			mActiveCellsBuffer[i].init(mVulkanCtx->device, mVulkanCtx->allocator, { false, false });
 
-			err = mActiveCellsBuffer[i].build(mVulkanCtx->iSubmit, &visDispatch, 2 << 23, sizeof(glm::uvec4), true);
+			err = mActiveCellsBuffer[i].build(mVulkanCtx->iSubmit, &activeCellHeader, cellBufferSize + sizeof(activeCellHeader), sizeof(activeCellHeader), true);
 			if (err)
 				return err;
 

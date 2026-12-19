@@ -56,10 +56,10 @@ namespace engine
 			for (auto& m : params.meshesData)
 			{
 				mMeshCount[params.frameIndex][m.meshID]++;
-				mJobCount[params.frameIndex][m.meshID] += uint32_t(m.meshlets.getFirstLodLevelCount()) / mCtx->config.inner.render.cullingThreadCount + 1;
+				mJobCount[params.frameIndex][m.meshID] += uint32_t(m.meshlets.getFirstLodLevelCount()) / mCtx->config.inner.render.cullingWorkGroup + 1;
 
 				meshShaderCMD cmd = {
-					.meshInstanceIndex = packUint2(m.meshHandle.bufferIndex, params.perInstanceHandle.bufferIndex),
+					.meshInstanceIndex = packUint16Uint16(m.meshHandle.bufferIndex, params.perInstanceHandle.bufferIndex),
 					.meshOffset = m.meshHandle.offset / uint32_t(sizeof(perMeshAttributes)),
 					.instanceOffset = params.perInstanceHandle.offset / uint32_t(sizeof(perInstanceAttr)),
 				};
@@ -87,7 +87,7 @@ namespace engine
 				found->second--;
 
 			if (auto found = mJobCount[params.frameIndex].find(mesh.meshID); found != mJobCount[params.frameIndex].end() && found->second != 0)
-				found->second -= uint32_t(mesh.meshlets.getFirstLodLevelCount()) / mCtx->config.inner.render.cullingThreadCount + 1;
+				found->second -= uint32_t(mesh.meshlets.getFirstLodLevelCount()) / mCtx->config.inner.render.cullingWorkGroup + 1;
 		}
 	}
 

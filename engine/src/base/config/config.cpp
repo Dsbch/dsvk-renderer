@@ -111,14 +111,14 @@ namespace engine
 	void from_json(const nlohmann::json& j, renderCfg& p)
 	{
 		j.at("shaderWorkGroup").get_to(p.shaderWorkGroup);
-		j.at("cullingThreadCount").get_to(p.cullingThreadCount);
+		j.at("cullingThreadCount").get_to(p.cullingWorkGroup);
 	}
 
 	void to_json(nlohmann::json& j, const renderCfg& p)
 	{
 		j = nlohmann::json{
 			{"shaderWorkGroup", p.shaderWorkGroup},
-			{"cullingThreadCount", p.cullingThreadCount},
+			{"cullingThreadCount", p.cullingWorkGroup},
 		};
 	}
 

@@ -109,6 +109,10 @@ namespace engine
 		const commandBuffer& getAccumilationCmdBuffer() const;
 		const vulkanBuffer& getCompactBuffer(uint32_t frameIndex) const;
 		const vulkanBuffer& getMeshletJobBuffer(uint32_t frameIndex) const;
+		const vulkanBuffer& getLightJobBuffer(uint32_t frameIndex) const;
+		const vulkanBuffer& getLightCellNodeBuffer(uint32_t frameIndex) const;
+		const vulkanBuffer& getActiveLightCellsBuffer(uint32_t frameIndex) const;
+		const vulkanBuffer& getLightCellBuffer(uint32_t frameIndex) const;
 		const vulkanBuffer& getLinebuffer() const;
 		const uint32_t getCompactCapacity() const;
 		void copyCurrentHzbToPrev(VkCommandBuffer cmd) const;

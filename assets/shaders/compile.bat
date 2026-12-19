@@ -198,4 +198,48 @@ if %errorlevel% neq 0 (
 
 echo.
 
+echo Compiling Light job generation shader...
+dxc -T cs_6_9 -E main -spirv -fspv-target-env=vulkan1.3 -fvk-use-scalar-layout -fspv-extension=SPV_EXT_descriptor_indexing -Fo vkCompiled/vkLightJobGeneration.spv vkLightJobGeneration.hlsl
+if %errorlevel% neq 0 (
+    echo Light job generation shader compilation failed!
+    pause
+) else (
+    echo Light job generation shader compiled successfully.
+)
+
+echo.
+
+echo Compiling Active cells compact shader...
+dxc -T cs_6_9 -E main -spirv -fspv-target-env=vulkan1.3 -fvk-use-scalar-layout -fspv-extension=SPV_EXT_descriptor_indexing -Fo vkCompiled/vkCompactActiveLightCells.spv vkCompactActiveLightCells.hlsl
+if %errorlevel% neq 0 (
+    echo Active cells compact shader compilation failed!
+    pause
+) else (
+    echo Active cells compact shader compiled successfully.
+)
+
+echo.
+
+echo Compiling Node offset fill shader...
+dxc -T cs_6_9 -E main -spirv -fspv-target-env=vulkan1.3 -fvk-use-scalar-layout -fspv-extension=SPV_EXT_descriptor_indexing -Fo vkCompiled/vkCellNodeInitialization.spv vkCellNodeInitialization.hlsl
+if %errorlevel% neq 0 (
+    echo Node offset fill shader compilation failed!
+    pause
+) else (
+    echo Node offset fill shader compiled successfully.
+)
+
+echo.
+
+echo Compiling Node fill shader...
+dxc -T cs_6_9 -E main -spirv -fspv-target-env=vulkan1.3 -fvk-use-scalar-layout -fspv-extension=SPV_EXT_descriptor_indexing -Fo vkCompiled/vkLightNodeFill.spv vkLightNodeFill.hlsl
+if %errorlevel% neq 0 (
+    echo Node fill shader compilation failed!
+    pause
+) else (
+    echo Node fill shader compiled successfully.
+)
+
+echo.
+
 pause

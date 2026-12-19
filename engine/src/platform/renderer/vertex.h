@@ -165,13 +165,13 @@ namespace engine
 		uint32_t hzbLength;
 		uint32_t compactCapacity;
 	
-		// Only for test porpuses.
-		// Will remove after light culling.
-		uint32_t pointLightsInAScene;
 		uint32_t directionLightsInAScene;
 
+		uint32_t lightCount;
 		uint32_t lightJobBufferSize;
 		uint32_t lightNodeBufferSize;
+		uint32_t lightCellSize;
+		uint32_t lightGridExtent;
 	};
 
 	// Meshes that survived culling.
@@ -204,7 +204,7 @@ namespace engine
 		glm::vec3 direction;
 	};
 
-	struct cell
+	struct lightCell
 	{
 		uint32_t lightCount;
 		uint32_t nodeOffset;
@@ -225,7 +225,7 @@ namespace engine
 	};
 }
 
-static_assert(std::is_trivially_constructible_v<engine::cell>&& std::is_standard_layout_v<engine::cell>);
+static_assert(std::is_trivially_constructible_v<engine::lightCell>&& std::is_standard_layout_v<engine::lightCell>);
 static_assert(std::is_trivially_constructible_v<engine::lightCellNode>&& std::is_standard_layout_v<engine::lightCellNode>);
 static_assert(std::is_trivially_constructible_v<engine::directionLight> && std::is_standard_layout_v<engine::directionLight>);
 static_assert(std::is_trivially_constructible_v<engine::pointLight> && std::is_standard_layout_v<engine::pointLight>);
@@ -251,7 +251,7 @@ namespace engine
 		glm::vec3 max;
 	};
 
-	uint32_t packUint2(uint32_t x, uint32_t y);
+	uint32_t packUint16Uint16(uint32_t x, uint32_t y);
 
 	template<class T>
 	struct dataWithLodLevels

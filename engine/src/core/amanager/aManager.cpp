@@ -405,6 +405,50 @@ namespace engine
 		return error{ "not implemented" };
 	}
 
+	withError<std::shared_ptr<const shader>> aManager::getDefaultLightJobGenerationShader()
+	{
+#ifdef VULKAN
+		const std::string path = "../assets/shaders/vkCompiled/vkLightJobGeneration.spv";
+
+		return loadShader(path);
+#endif // VULKAN
+
+		return error{ "not implemented" };
+	}
+
+	withError<std::shared_ptr<const shader>> aManager::getDefaultCompactActiveLightCellsShader()
+	{
+#ifdef VULKAN
+		const std::string path = "../assets/shaders/vkCompiled/vkCompactActiveLightCells.spv";
+
+		return loadShader(path);
+#endif // VULKAN
+
+		return error{ "not implemented" };
+	}
+
+	withError<std::shared_ptr<const shader>> aManager::getDefaultCellNodeInitializationShader()
+	{
+#ifdef VULKAN
+		const std::string path = "../assets/shaders/vkCompiled/vkCellNodeInitialization.spv";
+
+		return loadShader(path);
+#endif // VULKAN
+
+		return error{ "not implemented" };
+	}
+
+	withError<std::shared_ptr<const shader>> aManager::getDefaultCellNodeFillShader()
+	{
+#ifdef VULKAN
+		const std::string path = "../assets/shaders/vkCompiled/vkLightNodeFill.spv";
+
+		return loadShader(path);
+#endif // VULKAN
+
+		return error{ "not implemented" };
+	}
+
 	withError<std::shared_ptr<const model>> aManager::loadModelGLTF(
 		const std::string& path,
 		uint32_t maxTriangles,
