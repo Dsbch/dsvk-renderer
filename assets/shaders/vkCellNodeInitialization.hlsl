@@ -23,5 +23,8 @@ void main(
     
     groupBase = WaveReadLaneFirst(groupBase);
         
+    if (groupBase + laneSlot + cell.lightCount > push.lightNodeBufferSize)
+        lightCellBuffer[push.frameIndex][activeCellsBuffer[push.frameIndex][dtid + 5]].lightCount = 0;
+        
     lightCellBuffer[push.frameIndex][activeCellsBuffer[push.frameIndex][dtid + 5]].nodeOffset = groupBase + laneSlot;
 }

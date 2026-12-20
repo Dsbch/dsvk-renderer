@@ -457,8 +457,8 @@ namespace engine
 					.lightCount = mResourceManager->getPointLightCount(frameIndex),
 					.lightJobBufferSize = uint32_t(mResourceManager->getLightJobBuffer(frameIndex).getSize() / sizeof(lightJob)),
 					.lightNodeBufferSize = uint32_t(mResourceManager->getLightCellNodeBuffer(frameIndex).getSize() / sizeof(uint32_t)),
-					.lightCellSize = uint32_t(mCtx->config.inner.graphics.lightCellSize),
-					.lightGridExtent = uint32_t(mCtx->config.inner.graphics.lightGridExtent),
+					.lightCellSize = mCtx->config.inner.graphics.lightCellSize,
+					.lightGridExtent = mCtx->config.inner.graphics.lightGridExtent,
 				},
 				frameIndex
 			);

@@ -8,35 +8,26 @@ void main(uint dtid : SV_DispatchThreadID)
     if (dtid >= push.lightCount)
         return;
     
+    perDrawData dData = drawData[push.frameIndex];
     pointLight pl = pointLightsBuffer[push.frameIndex][dtid];
 
-    float3 plMax = pl.light.xyz + pl.light.w;
-    float3 plMin = pl.light.xyz - pl.light.w;
+    int3 plGridMax = worldPointToGridPoint(push.lightGridExtent, push.lightCellSize, pl.light.xyz + pl.light.w, dData.cameraPos);
+    int3 plGridMin = worldPointToGridPoint(push.lightGridExtent, push.lightCellSize, pl.light.xyz - pl.light.w, dData.cameraPos);
+
+    int halfCellsPerAxis = push.lightGridExtent / push.lightCellSize / 2;
     
-    float lightGridBorder = float(push.lightGridExtent) / 2.0f;
-    
-    float3 gridMin = float3(-lightGridBorder, -lightGridBorder, -lightGridBorder);
-    float3 gridMax = float3(lightGridBorder, lightGridBorder, lightGridBorder);
-    
-    // Light grid is around camera -> move lights sources.
-    plMin -= drawData[push.frameIndex].cameraPos;
-    plMax -= drawData[push.frameIndex].cameraPos;
-    
-    if (any(plMin > gridMax) || any(plMax < gridMin))
+    if (any(plGridMax < -halfCellsPerAxis) || any(plGridMin >= halfCellsPerAxis))
         return;
     
-    plMax = clamp(plMax, gridMin, gridMax);
-    plMin = clamp(plMin, gridMin, gridMax);
-
-    int halfCells = int(push.lightGridExtent / push.lightCellSize) / 2;
-
-    int3 lightGridMin = clamp(int3(floor(plMin / float(push.lightCellSize))), -halfCells, halfCells - 1);
-    int3 lightGridMax = clamp(int3(floor(plMax / float(push.lightCellSize))), -halfCells, halfCells - 1);
+    // Minux one because 47, 47, 47 is upper bound.
+    plGridMax = min(plGridMax, halfCellsPerAxis - 1);
+    plGridMin = max(plGridMin, -halfCellsPerAxis);
     
-    uint3 n = uint3(lightGridMax - lightGridMin + 1);
-    uint cellsCount = n.x * n.y * n.z;
+    // + 1 => 47 is upper bound.
+    uint3 numberOfCells = uint3(plGridMax - plGridMin + 1);
+    uint cellsCount = numberOfCells.x * numberOfCells.y * numberOfCells.z;
     uint jobCount = (cellsCount + CULLING_THREAD_COUNT - 1) / CULLING_THREAD_COUNT;
-
+    
     uint base;
     InterlockedAdd(lightJobBuffer[push.frameIndex][0].lightTypeOffset, jobCount, base);
 

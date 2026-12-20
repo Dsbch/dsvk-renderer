@@ -947,18 +947,45 @@ float3 calculateLight(
     return (kD * albedo.rgb / PI + specular) * radiance * nDotL;
 }
 
-uint gridPointToOffset(uint gridExtent, uint cellSize, int3 gridP)
+// Get translation and scale from cameraPos and cellSize.
+// Grid is always AXIS ALLGINED, moves with camera.
+// It's expected that grid is always bigger then world space and grid coord are int3.
+int3 worldPointToGridPoint(uint gridExtent, uint cellSize, float3 p, float3 cameraPos)
 {
-    uint cellsPerAxis = gridExtent / cellSize;
-    
-    gridP += int(cellsPerAxis / 2);
-    
-    return gridP.x + gridP.y * cellsPerAxis + gridP.z * cellsPerAxis * cellsPerAxis;
+    return int3(floor((p - cameraPos) * 1 / float(cellSize)));
 }
 
-uint pointToCellOffset(uint gridExtent, uint cellSize, float3 p, float3 camerPos)
+uint gridPointToOffset(uint gridExtent, uint cellSize, int3 gridP)
 {
-    int3 gridP = int3(floor((p - camerPos) / float(cellSize)));
- 
-    return gridPointToOffset(gridExtent, cellSize, gridP);
+    int cellsPerAxis = int(gridExtent / cellSize);
+    int halfCellsPerAxis = cellsPerAxis / 2;
+    
+    gridP += halfCellsPerAxis;
+    
+    return uint(gridP.x + gridP.y * cellsPerAxis + gridP.z * cellsPerAxis * cellsPerAxis);
+}
+
+uint worldPointToCellOffset(uint gridExtent, uint cellSize, float3 p, float3 cameraPos)
+{
+    return gridPointToOffset(gridExtent, cellSize, worldPointToGridPoint(gridExtent, cellSize, p, cameraPos));
+}
+
+float3 gridPointToWorldPoint(uint gridExtent, uint cellSize, int3 gridPos, float3 cameraPos)
+{
+    return float3(gridPos * float(cellSize)) + cameraPos;
+}
+
+int3 gridOffsetToGridPos(uint gridOffset, uint gridExtent, uint cellSize)
+{
+    int cellsPerAxis = int(gridExtent / cellSize);
+    
+    int3 gridPos = int3(gridOffset % cellsPerAxis, (gridOffset / cellsPerAxis) % cellsPerAxis, gridOffset / (cellsPerAxis * cellsPerAxis));
+    
+    return gridPos - (cellsPerAxis / 2);
+}
+
+// Basicly returns MIN of AABB for the cell.
+float3 gridOffsetToWorldPos(uint gridOffset, uint gridExtent, uint cellSize, float3 cameraPos)
+{
+    return float3((gridOffsetToGridPos(gridOffset, gridExtent, cellSize)) * float(cellSize)) + cameraPos;
 }

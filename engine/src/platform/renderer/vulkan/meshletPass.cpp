@@ -253,8 +253,8 @@ namespace engine
 								.hzbLength = uint32_t(mResourceManager->getCurrentFrameHZB().size()),
 								.compactCapacity = mResourceManager->getCompactCapacity(),
 								.directionLightsInAScene = mResourceManager->getDirectionLightCount(frameIndex),
-								.lightCellSize = uint32_t(mCtx->config.inner.graphics.lightCellSize),
-								.lightGridExtent = uint32_t(mCtx->config.inner.graphics.lightGridExtent),
+								.lightCellSize = mCtx->config.inner.graphics.lightCellSize,
+								.lightGridExtent = mCtx->config.inner.graphics.lightGridExtent,
 						};
 
 						vkCmdPushConstants(cmd, pipelineLayout, VK_SHADER_STAGE_ALL, 0, sizeof(pushConstants), &pc);

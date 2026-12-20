@@ -21,44 +21,36 @@ void main(
     
     uint2 lightOffsetType = unpackUint24Uint8(job.lightTypeOffset);
 
+    perDrawData dData = drawData[push.frameIndex];
     pointLight pl = pointLightsBuffer[push.frameIndex][lightOffsetType.x];
     
-    float3 plMax = pl.light.xyz + pl.light.w;
-    float3 plMin = pl.light.xyz - pl.light.w;
-    
-    float lightGridBorder = float(push.lightGridExtent) / 2.0f;
-    
-    float3 gridMin = float3(-lightGridBorder, -lightGridBorder, -lightGridBorder);
-    float3 gridMax = float3(lightGridBorder, lightGridBorder, lightGridBorder);
-    
-    // Light grid is around camera -> move lights sources.
-    plMin -= drawData[push.frameIndex].cameraPos;
-    plMax -= drawData[push.frameIndex].cameraPos;
-    
-    plMax = clamp(plMax, gridMin, gridMax);
-    plMin = clamp(plMin, gridMin, gridMax);
+    int3 plGridMax = worldPointToGridPoint(push.lightGridExtent, push.lightCellSize, pl.light.xyz + pl.light.w, dData.cameraPos);
+    int3 plGridMin = worldPointToGridPoint(push.lightGridExtent, push.lightCellSize, pl.light.xyz - pl.light.w, dData.cameraPos);
 
-    int halfCells = int(push.lightGridExtent / push.lightCellSize) / 2;
-
-    int3 lightGridMin = clamp(int3(floor(plMin / float(push.lightCellSize))), -halfCells, halfCells - 1);
-    int3 lightGridMax = clamp(int3(floor(plMax / float(push.lightCellSize))), -halfCells, halfCells - 1);
-    int3 n = int3(lightGridMax - lightGridMin + 1);
+    int halfCellsPerAxis = push.lightGridExtent / push.lightCellSize / 2;
+    
+    plGridMax = min(plGridMax, halfCellsPerAxis - 1);
+    plGridMin = max(plGridMin, -halfCellsPerAxis);
+    
+    int3 numberOfCells = int3(plGridMax - plGridMin + 1);
  
-    n = int3(job.startCell % n.x, (job.startCell / n.x) % n.y, job.startCell / (n.x * n.y));
+    // Local light grid.
+    int3 lightCell = int3(job.startCell % numberOfCells.x, (job.startCell / numberOfCells.x) % numberOfCells.y, job.startCell / (numberOfCells.x * numberOfCells.y));
     
-    n += lightGridMin;
+    // Global light grid, shift by plGridMin.
+    lightCell += plGridMin;
     
-    float3 gridWorldMax = float3((n + 1) * int(push.lightCellSize)) + drawData[push.frameIndex].cameraPos;
-    float3 gridWorldMin = float3(n * int(push.lightCellSize)) + drawData[push.frameIndex].cameraPos;
+    float3 cellWorldMin = gridPointToWorldPoint(push.lightGridExtent, push.lightCellSize, lightCell, dData.cameraPos);
+    float3 cellWorldMax = cellWorldMin + push.lightCellSize;
     
-    float3 closest = clamp(pl.light.xyz, gridWorldMin, gridWorldMax);
+    float3 closest = clamp(pl.light.xyz, cellWorldMin, cellWorldMax);
     float3 d = closest - pl.light.xyz;
     bool visible = length(d) <= pl.light.w;
     
     if (!visible)
         return;
     
-    uint gridOffset = gridPointToOffset(push.lightGridExtent, push.lightCellSize, n);
+    uint gridOffset = gridPointToOffset(push.lightGridExtent, push.lightCellSize, lightCell);
     
     uint prevVal = 0;
     InterlockedAdd(lightCellBuffer[push.frameIndex][gridOffset].lightCount, 1, prevVal);

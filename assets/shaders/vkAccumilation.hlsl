@@ -124,13 +124,13 @@ PSOutput psmain(meshOutput input)
     }
     
     // Point lights.
-    float3 rel = input.worldPos - dData.cameraPos;
-    float border = float(push.lightGridExtent) / 2.0f;
+    int3 cellPos = worldPointToGridPoint(push.lightGridExtent, push.lightCellSize, input.worldPos, dData.cameraPos);
+    int halfCellsPerAxis = push.lightGridExtent / push.lightCellSize / 2;
 
     lightCell cell = (lightCell) 0;
-    if (all(rel >= -border) && all(rel < border))
-        cell = lightCellBuffer[push.frameIndex][pointToCellOffset(push.lightGridExtent, push.lightCellSize, input.worldPos, dData.cameraPos)];
-    
+    if (all(cellPos >= -halfCellsPerAxis) && all(cellPos < halfCellsPerAxis))
+        cell = lightCellBuffer[push.frameIndex][worldPointToCellOffset(push.lightGridExtent, push.lightCellSize, input.worldPos, dData.cameraPos)];
+       
     [loop]
     for (int i = 0; i < cell.lightCount; ++i)
     {
